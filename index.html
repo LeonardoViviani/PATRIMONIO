@@ -146,7 +146,7 @@ const tot=()=>conti().reduce((s,c)=>s+c.v,0);
 const sezOf=x=>x.s||(D.conti.find(c=>c.n===x.n)||{}).s||'altro';
 function hist(filter){const m={};D.storico.filter(x=>!filter||filter(x)).forEach(x=>m[x.m]=(m[x.m]||0)+x.v);return Object.keys(m).sort().map(k=>({d:new Date(+k.slice(0,4),+k.slice(5,7),0),v:m[k],m:k}))}
 const trVal=()=>D.pos.reduce((s,p)=>s+p.v,0),trInv=()=>D.pos.reduce((s,p)=>s+(p.inv||0),0);
-const uscite=x=>x.v<0&&x.c!=='Trasferimento',entr=x=>x.v>0&&x.c!=='Trasferimento',yr=x=>+x.d.slice(0,4),mo=x=>+x.d.slice(5,7)-1;
+const spesaCat=c=>c==='Carta Amex'||D.categorie.some(k=>k.n===c),uscite=x=>x.c!=='Trasferimento'&&(x.v<0||spesaCat(x.c)),entr=x=>x.v>0&&x.c!=='Trasferimento'&&!spesaCat(x.c),yr=x=>+x.d.slice(0,4),mo=x=>+x.d.slice(5,7)-1;
 const inP=(a,m)=>x=>yr(x)===a&&(m<0||mo(x)===m);
 const perName=(a,m)=>m<0?'anno '+a:MESI[m]+' '+a;
 function cmpP(){if(!cmp)return null;if(cmp==='y')return[anno-1,mese];if(mese<0)return[anno-1,-1];return mese?[anno,mese-1]:[anno-1,11]}
