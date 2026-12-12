@@ -126,7 +126,7 @@ const applyPref=()=>{const h=document.documentElement;if(tema)h.dataset.theme=te
 const eur=(v,d=0)=>priv&&isFinite(v)?'•••• €':isFinite(v)?v.toLocaleString('it-IT',{style:'currency',currency:'EUR',minimumFractionDigits:d,maximumFractionDigits:d}):'—';
 const pct=v=>isFinite(v)?(v>=0?'+':'−')+Math.abs(v).toLocaleString('it-IT',{maximumFractionDigits:1,minimumFractionDigits:1})+'%':'';
 const sgn=v=>(v>=0?'+':'−')+eur(Math.abs(v),2);const cls=v=>v>=0?'pos':'neg';
-const toast=t=>{$('toast').textContent=t;$('toast').classList.add('on');setTimeout(()=>$('toast').classList.remove('on'),2600)};
+const toast=(t,ms)=>{$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').classList.remove('on'),ms||2600)};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const API='https:\/\/script.google.com/macros/s/AKfycbzJrOw7-Pk15GA0TpErv8qZRZD-Vtgx2dsFnoChZ-kzPuVdQvsRv2QeR_nodynGHAD7/exec';
 let TOK=ls('token')||'';
@@ -361,7 +361,7 @@ $('lf').addEventListener('submit',async e=>{e.preventDefault();const u=$('lu').v
   const q=new URLSearchParams(location.search);
   if(q.get('code')&&q.get('state')){history.replaceState(null,'',location.pathname);toast('Completo il collegamento con la banca…');
     call('bancaCompleta',q.get('code'),q.get('state')).then(d=>{setD(d);toast('Banca collegata: movimenti importati')}).catch(()=>call('getData').then(setD));return}
-  if(q.get('error')){history.replaceState(null,'',location.pathname);toast('Collegamento banca annullato')}
+  if(q.get('error')){const em=[q.get('error'),q.get('error_description')].filter(Boolean).join(': ');history.replaceState(null,'',location.pathname);toast('Collegamento banca non riuscito ('+em.slice(0,160)+')',9000)}
   call('getData').then(setD).catch(()=>{})})();
 setInterval(()=>{if(TOK&&D&&!document.hidden&&['patrimonio','investimenti'].includes(view)&&!document.activeElement.matches('input,select,textarea'))call('getData').then(setD).catch(()=>{})},300000);
 }
