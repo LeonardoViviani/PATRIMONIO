@@ -209,7 +209,7 @@ patrimonio:{t:'PATRIMONIO TOTALE',v:()=>tot(),chg(){const h=hist();const p=h.fil
 `},
   draw(){const items=[];conti().forEach(c=>{if(c.n==='Trade Republic'&&D.sezioni.investimenti!==false&&D.pos.length){D.pos.filter(p=>!/private/i.test(p.n)).forEach(p=>items.push({n:p.n,v:p.v,s:'investimenti'}))}else items.push({n:c.n,v:c.v,s:c.s})});
    treemap($('tm'),items,x=>COL[x.s]||COL.altro);chart($('ch'),[{pts:ranged(serie(campo)),c:campo==='spese'?'var(--cor)':campo==='entrate'?'#2e9e6b':'#e0a800'}],{empty:'Nessun dato per questo campo.'})}},
-conti:{t:'CONTO CORRENTE E ALTRO',sez:['liquidita','casa','altro'],v(){return D.conti.filter(c=>this.sez.includes(c.s)).reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Aggiorna i saldi a fine mese: bastano pochi secondi.</span>',
+conti:{t:'LIQUIDITÀ',sez:['liquidita','casa','altro'],v(){return D.conti.filter(c=>this.sez.includes(c.s)).reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Aggiorna i saldi a fine mese: bastano pochi secondi.</span>',
   html(){return editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
   draw(){lines(this.sez)}},
 investimenti:{t:'INVESTIMENTI',v:()=>D.conti.filter(c=>c.s==='investimenti').reduce((s,c)=>s+c.v,0),
@@ -243,7 +243,7 @@ spese:{t:'SPESE',v(){return -D.mov.filter(x=>uscite(x)&&yr(x)===anno&&(mese<0||m
   draw(){}},
 impostazioni:{t:'IMPOSTAZIONI',v:()=>tot(),chg:()=>'<span>Scegli cosa tracciare, le tue categorie e i conti.</span>',
   html(){const S=D.sezioni;return `<div class="grid" style="margin-top:26px"><div class="card"><h2>Cosa vuoi tracciare</h2><p class="note">Le sezioni spente spariscono dal menu e dal totale.</p>
-   <div class="bars" id="sz">${[['conti','Conto corrente e altro'],['investimenti','Investimenti'],['previdenza','Previdenza'],['spese','Spese']].map(([k,l])=>`<label class="row"><input type="checkbox" data-s="${k}" ${S[k]!==false?'checked':''} style="min-height:auto;width:20px;height:20px">${esc(l)}</label>`).join('')}</div>
+   <div class="bars" id="sz">${[['conti','Liquidità'],['investimenti','Investimenti'],['previdenza','Previdenza'],['spese','Spese']].map(([k,l])=>`<label class="row"><input type="checkbox" data-s="${k}" ${S[k]!==false?'checked':''} style="min-height:auto;width:20px;height:20px">${esc(l)}</label>`).join('')}</div>
    <h2 style="margin-top:24px">Il tuo nome</h2><input id="nome" value="${esc(D.nome||'')}" placeholder="Nome"></div>
    <div class="card"><h2>Categorie di spesa</h2><p class="note">Tetto massimo annuale (0 = nessun tetto).</p><table id="cats">${D.categorie.map(c=>catRow(c.n,c.b)).join('')}</table>
    <button class="btn ghost sm" id="addcat" style="margin-top:12px">+ Categoria</button></div></div>
@@ -305,7 +305,7 @@ const ICO={"eye": "<path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
 const isDark=()=>tema?tema==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
 function tools(){$('tools').innerHTML=`<button class="ico" data-priv title="${priv?'Mostra gli importi':'Nascondi gli importi'}" aria-label="${priv?'Mostra gli importi':'Nascondi gli importi'}" aria-pressed="${priv}">${svgI(priv?'off':'eye')}</button><button class="ico" data-tema title="${isDark()?'Tema chiaro':'Tema scuro'}" aria-label="${isDark()?'Passa al tema chiaro':'Passa al tema scuro'}">${svgI(isDark()?'sun':'moon')}</button>`}
-function render(){tools();const S=D.sezioni,items=[['patrimonio','Patrimonio'],['conti','Conto corrente e altro'],['investimenti','Investimenti'],['previdenza','Previdenza'],['spese','Spese']].filter(([k])=>k==='patrimonio'||S[k]!==false);
+function render(){tools();const S=D.sezioni,items=[['patrimonio','Patrimonio'],['conti','Liquidità'],['investimenti','Investimenti'],['previdenza','Previdenza'],['spese','Spese']].filter(([k])=>k==='patrimonio'||S[k]!==false);
   if(!items.some(i=>i[0]===view)&&view!=='impostazioni')view='patrimonio';
   $('nav').innerHTML=`<div class="logo"><i>€</i>${esc(D.nome?'Patrimonio di '+D.nome:'Patrimonio')}</div>`+items.map(([k,l])=>`<button data-v="${k}" ${k===view?'aria-current="page"':''}>${esc(l)}</button>`).join('')+`<div class="sp"></div><button data-v="impostazioni" ${view==='impostazioni'?'aria-current="page"':''}>Impostazioni</button><button class="esci" data-esci>Esci</button>`;
   const W=V[view];$('h1').textContent=W.t;$('big').innerHTML=big(W.v());$('chg').innerHTML=W.chg();
