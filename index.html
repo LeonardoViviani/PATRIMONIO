@@ -86,7 +86,7 @@ input.num{width:9em;text-align:right}
 .login input{width:100%}.login .err{color:var(--down);font-size:14px;min-height:20px;margin:0}.login .btn{width:100%}
 nav .esci{color:var(--sub)}
 .an{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 24px;margin:10px 0 14px}.an span{display:block;color:var(--sub);font-size:13px}.an b{font-size:20px;font-weight:600}
-.bar{height:10px;border-radius:99px;background:var(--grey);overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--up);border-radius:99px}
+.mbar{height:10px;border-radius:99px;background:var(--grey);overflow:hidden;margin:8px 0 4px}.mbar i{display:block;height:100%;background:var(--up);border-radius:99px}
 .pj input{width:110px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);font:15px Inter,sans-serif}
 table.rt td,table.rt th{padding:6px 8px}
 .lnk{background:none;border:0;color:var(--sub);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;padding:0}
@@ -411,7 +411,7 @@ function alBind(){[['alp','pac'],['ala','az']].forEach(([id,k])=>{const i=$(id);
 function fondoHtml(){const liq=D.conti.filter(c=>c.s==='liquidita').reduce((s,c)=>s+c.v,0),sp=spesaMedia();if(!(sp>0))return'';const m=liq/sp,obj=6;
   return `<div class="card" style="margin-top:26px"><h2>Fondo emergenza</h2><p class="note">Per quanti mesi la liquidità copre le tue spese, se domani si fermassero le entrate. Spesa media degli ultimi 12 mesi, senza trasferimenti e investimenti.</p>
   <div class="an"><div><span>Mesi coperti</span><b class="${m>=obj?'pos':m>=3?'':'neg'}">${esc(m.toLocaleString('it-IT',{maximumFractionDigits:1}))} mesi</b></div><div><span>Liquidità</span><b>${esc(eur(liq))}</b></div><div><span>Spesa media al mese</span><b>${esc(eur(sp))}</b></div></div>
-  <div class="bar"><i style="width:${Math.min(100,m/obj*100).toFixed(0)}%"></i></div><p class="note" style="margin:0">Obiettivo consigliato: ${obj} mesi (${esc(eur(sp*obj))}). ${m>=obj?'Ci sei: il resto può lavorare investito.':'Mancano '+esc(eur(sp*obj-liq))+'.'}</p></div>`}
+  <div class="mbar"><i style="width:${Math.min(100,m/obj*100).toFixed(0)}%"></i></div><p class="note" style="margin:0">Obiettivo consigliato: ${obj} mesi (${esc(eur(sp*obj))}). ${m>=obj?'Ci sei: il resto può lavorare investito.':'Mancano '+esc(eur(sp*obj-liq))+'.'}</p></div>`}
 let PJ=null;const SCEN=[['Prudente',.02,'var(--sub)'],['Medio',.05,'#e0a800'],['Ottimista',.08,'#2e9e6b']];
 function pjCalc(anni){const pac=PJ.pac,ris=PJ.ris,inv0=invNow(),alt0=tot()-inv0;return SCEN.map(([n,r,c])=>{const pts=[];let inv=inv0,alt=alt0;const y0=new Date().getFullYear();
   for(let y=0;y<=anni;y++){pts.push({d:new Date(y0+y,11,31),v:inv+alt,tick:String(y0+y)});for(let m=0;m<12;m++){inv=inv*(1+r/12)+pac;alt+=Math.max(0,ris-pac)}}return{n,c,pts}})}
