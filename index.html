@@ -85,6 +85,10 @@ input.num{width:9em;text-align:right}
 .login h1 i{width:34px;height:34px;border-radius:10px;background:var(--yel);display:grid;place-items:center;font-style:normal;color:#151515}
 .login input{width:100%}.login .err{color:var(--down);font-size:14px;min-height:20px;margin:0}.login .btn{width:100%}
 nav .esci{color:var(--sub)}
+.an{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 24px;margin:10px 0 14px}.an span{display:block;color:var(--sub);font-size:13px}.an b{font-size:20px;font-weight:600}
+.bar{height:10px;border-radius:99px;background:var(--grey);overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--up);border-radius:99px}
+.pj input{width:110px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);font:15px Inter,sans-serif}
+table.rt td,table.rt th{padding:6px 8px}
 </style>
 </head>
 <body>
@@ -206,18 +210,18 @@ patrimonio:{t:'PATRIMONIO TOTALE',v:()=>tot(),chg(){const h=hist();const p=h.fil
    return `<div style="margin-top:22px"><div class="head"><div><h2>Andamento</h2><select id="campo" class="campo">${campi().map(([k,l])=>`<option value="${esc(k)}"${k===campo?' selected':''}>${esc(l)}</option>`).join('')}</select></div>${seg('rg',[['6M','6M'],['YTD','YTD'],['1A','1A'],['MAX','MAX']],range)}</div><div class="fig"><svg id="ch"></svg></div></div>
    <div class="kpis">${Object.entries(by).filter(([,v])=>v).map(([s,v])=>`<div><span>${esc(SEZ[s]||s)}</span><b>${esc(eur(v))}</b><span>${esc((v/t*100).toLocaleString('it-IT',{maximumFractionDigits:1}))}% del totale</span></div>`).join('')}</div>
    <div class="tm" id="tm"></div><div class="legend">${Object.keys(by).map(s=>`<span><i style="background:${(COL[s]||COL.altro)[0]}"></i>${esc(SEZ[s]||s)}</span>`).join('')}</div>
-`},
+${proiezHtml()}`},
   draw(){const items=[];conti().forEach(c=>{if(c.n==='Trade Republic'&&D.sezioni.investimenti!==false&&D.pos.length){D.pos.filter(p=>!/private/i.test(p.n)).forEach(p=>items.push({n:p.n,v:p.v,s:'investimenti'}))}else items.push({n:c.n,v:c.v,s:c.s})});
-   treemap($('tm'),items,x=>COL[x.s]||COL.altro);chart($('ch'),[{pts:ranged(serie(campo)),c:campo==='spese'?'var(--cor)':campo==='entrate'?'#2e9e6b':'#e0a800'}],{empty:'Nessun dato per questo campo.'})}},
+   treemap($('tm'),items,x=>COL[x.s]||COL.altro);proiezDraw();chart($('ch'),[{pts:ranged(serie(campo)),c:campo==='spese'?'var(--cor)':campo==='entrate'?'#2e9e6b':'#e0a800'}],{empty:'Nessun dato per questo campo.'})}},
 conti:{t:'LIQUIDITÀ',sez:['liquidita','casa','altro'],v(){return D.conti.filter(c=>this.sez.includes(c.s)).reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Aggiorna i saldi a fine mese: bastano pochi secondi.</span>',
-  html(){return editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
+  html(){return fondoHtml()+editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
   draw(){lines(this.sez)}},
 investimenti:{t:'INVESTIMENTI',v:()=>D.conti.filter(c=>c.s==='investimenti').reduce((s,c)=>s+c.v,0),
   chg(){if(!D.pos.length)return'';const d=trVal()-trInv();return `<span class="${cls(d)}">${esc(sgn(d))} (${esc(pct(d/trInv()*100))}) su ${esc(eur(trInv()))} investiti</span>`},
   html(){const P=D.pos.slice().sort((a,b)=>b.v-a.v);return (P.length?`<div class="grid" style="margin-top:26px"><div><div class="card"><h2>Composizione</h2>${donut(invItems())}</div><div class="card"><h2>Azionario e obbligazionario</h2>${classi(invItems())}</div></div><div class="card"><h2>Posizioni Trade Republic</h2><p class="note">Quote e prezzi aggiornati ogni 5 minuti dal tuo PC.</p>
    <table><tr><th>Titolo</th><th class="r hide-s">Quote</th><th class="r">Valore</th><th class="r">Rend.</th></tr>${P.map(p=>{const r=p.inv?(p.v/p.inv-1)*100:NaN;return `<tr><td>${esc(p.n)}</td><td class="r hide-s">${esc((+p.q).toLocaleString('it-IT',{maximumFractionDigits:4}))}</td><td class="r">${esc(eur(p.v,2))}</td><td class="r ${cls(r)}">${esc(pct(r))}</td></tr>`}).join('')}
    <tr class="t"><td>Totale</td><td class="hide-s"></td><td class="r">${esc(eur(trVal(),2))}</td><td class="r ${cls(trVal()-trInv())}">${esc(pct((trVal()/trInv()-1)*100))}</td></tr></table></div></div>
-   <div class="head"><div><h2>Valore giorno per giorno</h2><p class="note" style="margin:0">Tratteggiata: quanto hai investito.</p></div></div><div class="fig"><svg id="ch"></svg></div>`:'')+editor(['investimenti'],'Altri investimenti',true)},
+   <div class="head"><div><h2>Valore giorno per giorno</h2><p class="note" style="margin:0">Tratteggiata: quanto hai investito.</p></div></div><div class="fig"><svg id="ch"></svg></div>`:'')+rendHtml()+editor(['investimenti'],'Altri investimenti',true)},
   draw(){if(!D.pos.length)return;
    const P=D.trStorico.filter(r=>isFinite(r.v)).map(r=>({d:new Date(r.d+'T12:00'),v:r.v,tick:r.d.slice(8)+'/'+r.d.slice(5,7)}));chart($('ch'),[{pts:P,c:'var(--blk)'},{pts:D.trStorico.map(r=>({d:new Date(r.d+'T12:00'),v:r.inv})),c:'var(--sub)',dash:1,w:1.5}],{empty:'Il grafico si riempie da solo: un punto al giorno.'})}},
 previdenza:{t:'PREVIDENZA',sez:['previdenza'],v(){return D.conti.filter(c=>c.s==='previdenza').reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Fondi pensione e TFR: aggiornali quando ricevi l’estratto.</span>',
@@ -356,6 +360,57 @@ $('lf').addEventListener('submit',async e=>{e.preventDefault();const u=$('lu').v
     if(!r.ok){if(r.error==='PRIMA_VOLTA'){primaVolta=true;showLogin('')}else $('lerr').textContent=r.error;return}
     TOK=r.token;ls('token',TOK);$('lp').value='';$('lp2').value='';$('login').classList.remove('on');setD(r.r)}
   catch(e){$('lerr').textContent='Non riesco a collegarmi. Riprova.'}finally{$('lbtn').disabled=false;if($('lbtn').textContent==='Un attimo…')$('lbtn').textContent=old}});
+
+/* ---------- Analisi: rendimento vero, fondo emergenza, proiezione ---------- */
+const NOSPESA=c=>c==='Trasferimento'||c==='Investimenti';
+const mesiPieni=n=>{const out=[];const d=new Date();for(let i=1;i<=n;i++){const x=new Date(d.getFullYear(),d.getMonth()-i,1);out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}return out};
+function mediaMese(f){const M=mesiPieni(12),set=new Set(M);const s=D.mov.filter(x=>set.has(x.d.slice(0,7))&&f(x)).reduce((a,x)=>a+x.v,0);return s/12}
+const spesaMedia=()=>-mediaMese(x=>x.v<0&&!NOSPESA(x.c));
+const entrataMedia=()=>mediaMese(x=>x.v>0&&x.c!=='Trasferimento');
+const pacMedio=()=>{const M=mesiPieni(6),set=new Set(M);return -D.mov.filter(x=>set.has(x.d.slice(0,7))&&x.c==='Investimenti'&&x.v<0).reduce((a,x)=>a+x.v,0)/6};
+const invNow=()=>D.conti.filter(c=>c.s==='investimenti').reduce((s,c)=>s+c.v,0);
+function rendAnni(){const fine={};D.storico.filter(x=>x.n==='Trade Republic').forEach(x=>{const y=x.m.slice(0,4);if(!fine[y]||x.m>fine[y].m)fine[y]={m:x.m,v:x.v}});
+  const oggi=String(new Date().getFullYear()),live=D.pos.length?trVal():(D.conti.find(c=>c.n==='Trade Republic')||{}).v||0;
+  const anni=[...new Set(D.mov.filter(x=>x.c==='Investimenti'&&x.v<0).map(x=>x.d.slice(0,4)))].sort();
+  return anni.map(a=>{const v0=(fine[String(+a-1)]||{v:0}).v,v1=a===oggi?live:(fine[a]||{v:0}).v,ver=Math.abs(D.mov.filter(x=>x.d.slice(0,4)===a&&x.c==='Investimenti'&&x.v<0).reduce((s,x)=>s+x.v,0)),g=v1-v0-ver;
+    return{a,v0,v1,ver,g,r:(v0+ver/2)>0?g/(v0+ver/2)*100:NaN}})}
+function rendHtml(){if(!D.pos.length)return'';const inv=trInv(),val=trVal(),g=val-inv,R=rendAnni();
+  return `<div class="card" style="margin-top:26px"><h2>Rendimento vero (Trade Republic)</h2><p class="note">Quanto hai guadagnato davvero: valore di oggi meno tutto quello che hai messo tu (PAC compreso), cioè il prezzo d'acquisto di ogni titolo.</p>
+  <div class="an"><div><span>Versato in totale</span><b>${esc(eur(inv))}</b></div><div><span>Guadagno di mercato</span><b class="${cls(g)}">${esc(sgn(g))} (${esc(pct(inv>0?g/inv*100:NaN))})</b></div><div><span>Valore oggi</span><b>${esc(eur(val))}</b></div></div>
+  ${R.length?`<table class="rt"><tr><th>Anno</th><th class="r">Inizio</th><th class="r">Versato (PAC)</th><th class="r">Fine</th><th class="r">Guadagno</th><th class="r">Rend.</th></tr>${R.map(x=>`<tr><td>${esc(x.a)}${x.a===String(new Date().getFullYear())?' (a oggi)':''}</td><td class="r">${esc(eur(x.v0))}</td><td class="r">${esc(eur(x.ver))}</td><td class="r">${esc(eur(x.v1))}</td><td class="r ${cls(x.g)}">${esc(sgn(x.g))}</td><td class="r ${cls(x.r)}">${esc(pct(x.r))}</td></tr>`).join('')}</table><p class="note" style="margin:6px 0 0">Il versato per anno viene dai movimenti con categoria «Investimenti».</p>`:''}</div>`}
+let AL=null;try{AL=JSON.parse(localStorage.pat_alloc||'null')}catch(e){}
+function alInit(){if(!AL||typeof AL!=='object')AL={az:70,pac:Math.round(pacMedio())||200,split:{}};if(!AL.split)AL.split={}}
+const alCl=n=>{const c=CLS(n);return c==='Obbligazionario'?'ob':c==='Azionario'||c==='Private equity'?'az':'fuori'};
+function alCalc(pac){const P=D.pos.filter(p=>p.isin!=='CASH'&&p.v>0),cur={az:0,ob:0,fuori:0};P.forEach(p=>cur[alCl(p.n)]+=p.v);
+  const base=cur.az+cur.ob,tg={az:AL.az/100,ob:1-AL.az/100},tot=base+pac,gap={};['az','ob'].forEach(k=>gap[k]=Math.max(0,tot*tg[k]-cur[k]));
+  const sg=gap.az+gap.ob,put={};['az','ob'].forEach(k=>put[k]=sg>0?pac*gap[k]/sg:pac*tg[k]);
+  let mesi=0;{let a=cur.az,o=cur.ob;while(mesi<240&&Math.abs(o/(a+o||1)-tg.ob)>0.01){const t=a+o+pac,ga=Math.max(0,t*tg.az-a),go=Math.max(0,t*tg.ob-o),g=ga+go||1;a+=pac*ga/g;o+=pac*go/g;mesi++}}
+  const etf=[];['az','ob'].forEach(k=>{const L=P.filter(p=>alCl(p.n)===k&&!/private/i.test(p.n));if(!L.length){etf.push({n:k==='ob'?'Un ETF obbligazionario (non ne hai ancora)':'Un ETF azionario',v:put[k],k});return}
+    const w=L.map(p=>+AL.split[p.isin]||0),sw=w.reduce((a,b)=>a+b,0),sv=L.reduce((a,p)=>a+p.v,0);L.forEach((p,i)=>{const q=sw>0?w[i]/sw:p.v/sv;if(q>0)etf.push({n:p.n,isin:p.isin,v:put[k]*q,k})})});
+  return{cur,base,put,mesi,etf}}
+function alHtml(){if(!D.pos.length)return'';alInit();const r=alCalc(AL.pac),pc=k=>r.base?r.cur[k]/r.base*100:0,eu=v=>eur(Math.round(v)),pp=v=>v.toLocaleString('it-IT',{maximumFractionDigits:1})+'%';
+  return `<div class="card pj al" style="margin-top:26px"><h2>Distribuisci il PAC (${AL.az}/${100-AL.az})</h2><p class="note">Ti dice dove mettere il PAC di ogni mese per avvicinarti all'obiettivo azioni/obbligazioni, senza vendere niente: i soldi nuovi vanno prima dove sei sotto peso. L'oro resta fuori dal calcolo (${esc(eu(r.cur.fuori))}).</p>
+  <div class="row" style="gap:16px;flex-wrap:wrap;margin-bottom:10px"><label>PAC al mese <input id="alp" inputmode="decimal" value="${AL.pac}"></label><label>Azioni % <input id="ala" inputmode="numeric" value="${AL.az}"></label></div>
+  <div class="an"><div><span>Azioni oggi</span><b>${esc(pp(pc('az')))}</b><span>${esc(eu(r.cur.az))}</span></div><div><span>Obbligazioni oggi</span><b>${esc(pp(pc('ob')))}</b><span>${esc(eu(r.cur.ob))}</span></div><div><span>Obiettivo raggiunto in</span><b>${r.mesi>=240?'oltre 20 anni':r.mesi===0?'ci sei già':esc(r.mesi+' mesi')}</b><span>con questo PAC, senza contare il mercato</span></div></div>
+  <div class="bar" title="obbligazioni"><i style="width:${Math.min(100,pc('ob')/(100-AL.az)*100).toFixed(0)}%"></i></div>
+  <table class="rt"><tr><th>Questo mese metti in</th><th class="r">Importo</th></tr>${r.etf.filter(e=>e.v>=0.5).map(e=>`<tr><td>${esc(e.n)} <span class="note">${e.k==='ob'?'obblig.':'azioni'}</span></td><td class="r">${esc(eu(e.v))}</td></tr>`).join('')}<tr class="t"><td>Totale</td><td class="r">${esc(eu(AL.pac))}</td></tr></table>
+  <p class="note" style="margin:6px 0 0">Dentro azioni e obbligazioni la cifra si divide come il tuo piano di risparmio attuale su Trade Republic${Object.keys(AL.split).length?'':' (finché non lo conosco: in proporzione a quanto hai già)'}. Quando aumenti il PAC, cambia la cifra qui sopra e vedi la nuova divisione. Una volta raggiunto l'obiettivo, per restarci: ${esc(eu(AL.pac*AL.az/100))} in azioni e ${esc(eu(AL.pac*(100-AL.az)/100))} in obbligazioni al mese.</p></div>`}
+function alBind(){[['alp','pac'],['ala','az']].forEach(([id,k])=>{const i=$(id);if(i)i.onchange=()=>{let v=Math.max(0,+String(i.value).replace(',','.')||0);if(k==='az')v=Math.min(100,Math.round(v));AL[k]=v;localStorage.pat_alloc=JSON.stringify(AL);render()}})}
+function fondoHtml(){const liq=D.conti.filter(c=>c.s==='liquidita').reduce((s,c)=>s+c.v,0),sp=spesaMedia();if(!(sp>0))return'';const m=liq/sp,obj=6;
+  return `<div class="card" style="margin-top:26px"><h2>Fondo emergenza</h2><p class="note">Per quanti mesi la liquidità copre le tue spese, se domani si fermassero le entrate. Spesa media degli ultimi 12 mesi, senza trasferimenti e investimenti.</p>
+  <div class="an"><div><span>Mesi coperti</span><b class="${m>=obj?'pos':m>=3?'':'neg'}">${esc(m.toLocaleString('it-IT',{maximumFractionDigits:1}))} mesi</b></div><div><span>Liquidità</span><b>${esc(eur(liq))}</b></div><div><span>Spesa media al mese</span><b>${esc(eur(sp))}</b></div></div>
+  <div class="bar"><i style="width:${Math.min(100,m/obj*100).toFixed(0)}%"></i></div><p class="note" style="margin:0">Obiettivo consigliato: ${obj} mesi (${esc(eur(sp*obj))}). ${m>=obj?'Ci sei: il resto può lavorare investito.':'Mancano '+esc(eur(sp*obj-liq))+'.'}</p></div>`}
+let PJ=null;const SCEN=[['Prudente',.02,'var(--sub)'],['Medio',.05,'#e0a800'],['Ottimista',.08,'#2e9e6b']];
+function pjCalc(anni){const pac=PJ.pac,ris=PJ.ris,inv0=invNow(),alt0=tot()-inv0;return SCEN.map(([n,r,c])=>{const pts=[];let inv=inv0,alt=alt0;const y0=new Date().getFullYear();
+  for(let y=0;y<=anni;y++){pts.push({d:new Date(y0+y,11,31),v:inv+alt,tick:String(y0+y)});for(let m=0;m<12;m++){inv=inv*(1+r/12)+pac;alt+=Math.max(0,ris-pac)}}return{n,c,pts}})}
+function proiezHtml(){if(!PJ){const e=entrataMedia(),s=spesaMedia();PJ={pac:Math.round(pacMedio()),ris:Math.max(0,Math.round(e-s))}}
+  const S=pjCalc(20),v=(k,y)=>S[k].pts[y].v;
+  return `<div class="card pj" style="margin-top:10px"><h2>Proiezione a 10 e 20 anni</h2><p class="note">Se continui a versare e risparmiare come negli ultimi mesi. Solo gli investimenti crescono col rendimento; il resto del risparmio resta liquido. Non è una previsione: è un ordine di grandezza.</p>
+  <div class="row" style="gap:16px;flex-wrap:wrap;margin-bottom:10px"><label>PAC al mese <input id="pjp" inputmode="decimal" value="${PJ.pac}"></label><label>Risparmio totale al mese <input id="pjr" inputmode="decimal" value="${PJ.ris}"></label></div>
+  <table class="rt"><tr><th>Scenario</th><th class="r">Rend. annuo</th><th class="r">Tra 10 anni</th><th class="r">Tra 20 anni</th></tr>${SCEN.map(([n,r,c],k)=>`<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:9px;background:${c};margin-right:6px"></i>${n}</td><td class="r">${r*100}%</td><td class="r">${esc(eur(v(k,10)))}</td><td class="r">${esc(eur(v(k,20)))}</td></tr>`).join('')}</table>
+  <div class="fig" style="margin-top:12px"><svg id="pjc"></svg></div></div>`}
+function proiezDraw(){const el=$('pjc');if(!el)return;chart(el,pjCalc(20).reverse(),{noArea:true});
+  ['pjp','pjr'].forEach(id=>{const i=$(id);if(i)i.onchange=()=>{PJ[id==='pjp'?'pac':'ris']=Math.max(0,+String(i.value).replace(',','.')||0);render()}})}
 (function boot(){if(!TOK){showLogin('');return}
   try{const c=JSON.parse(localStorage.getItem('pat_D')||'null');if(c){D=c;render()}}catch(e){}
   const q=new URLSearchParams(location.search);
