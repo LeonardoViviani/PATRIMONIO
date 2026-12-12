@@ -256,7 +256,7 @@ impostazioni:{t:'IMPOSTAZIONI',v:()=>tot(),chg:()=>'<span>Scegli cosa tracciare,
     el.innerHTML=(L.length?L.map(x=>`<p style="margin-bottom:2px"><b>${esc(NM[x.banca]||x.banca)}</b> collegata · ${esc(x.conti.join(', '))}${x.scade?` · da riconfermare entro il ${dt(x.scade)}`:''}</p><p class="note" style="margin-top:0">Ultima lettura: ${esc(/ 429:/.test(x.esito||'')?'limite giornaliero della banca raggiunto, riprovo domattina alle 7':(x.esito||'mai'))}</p>`).join(''):'<p class="note">Nessuna banca collegata.</p>')+
     `<div class="row">${disp.map(n=>`<button class="btn${L.some(x=>x.banca===n)?' ghost':''}" data-bcollega="${esc(n)}">${L.some(x=>x.banca===n)?'Ricollega':'Collega'} ${esc(NM[n]||n)}</button>`).join('')}${L.length?'<button class="btn ghost" data-bagg>Aggiorna ora</button>':''}</div>${L.length?'<p class="note">Le banche permettono solo circa 4 letture al giorno: la lettura automatica delle 7 basta, usa "Aggiorna ora" solo se serve.</p>':''}`}).catch(()=>{})}}
 };
-const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate','Trasferimento'];
+const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate','Trasferimento','Carta Amex'];
 const selCat=c=>`<select data-cat aria-label="Categoria">${[...new Set([c,...catOpts()])].map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
 const catRow=(n,b)=>`<tr><td><input data-cn value="${esc(n)}" aria-label="Categoria"></td><td class="r"><input class="num" data-cb inputmode="decimal" value="${esc(b)}" aria-label="Tetto annuale"></td><td class="r"><button class="x" data-delcat aria-label="Elimina">✕</button></td></tr>`;
 const AUTO=['Trade Republic','Liquidità TR','Private Equity TR'];
