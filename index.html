@@ -141,7 +141,7 @@ const tot=()=>conti().reduce((s,c)=>s+c.v,0);
 const sezOf=x=>x.s||(D.conti.find(c=>c.n===x.n)||{}).s||'altro';
 function hist(filter){const m={};D.storico.filter(x=>!filter||filter(x)).forEach(x=>m[x.m]=(m[x.m]||0)+x.v);return Object.keys(m).sort().map(k=>({d:new Date(+k.slice(0,4),+k.slice(5,7),0),v:m[k],m:k}))}
 const trVal=()=>D.pos.reduce((s,p)=>s+p.v,0),trInv=()=>D.pos.reduce((s,p)=>s+(p.inv||0),0);
-const uscite=x=>x.v<0,yr=x=>+x.d.slice(0,4),mo=x=>+x.d.slice(5,7)-1;
+const uscite=x=>x.v<0&&x.c!=='Trasferimento',entr=x=>x.v>0&&x.c!=='Trasferimento',yr=x=>+x.d.slice(0,4),mo=x=>+x.d.slice(5,7)-1;
 const inP=(a,m)=>x=>yr(x)===a&&(m<0||mo(x)===m);
 const perName=(a,m)=>m<0?'anno '+a:MESI[m]+' '+a;
 function cmpP(){if(!cmp)return null;if(cmp==='y')return[anno-1,mese];if(mese<0)return[anno-1,-1];return mese?[anno,mese-1]:[anno-1,11]}
@@ -177,7 +177,7 @@ const big=v=>priv?'••••<small> €</small>':esc(eur(Math.trunc(v)))+'<sm
 
 function campi(){return [['tot','Patrimonio totale'],...['liquidita','investimenti','previdenza'].filter(on).map(z=>['sez:'+z,SEZ[z]])]}
 function serie(k){const cur=today().slice(0,7);
-  if(k==='spese'||k==='entrate'){const m={};D.mov.filter(x=>k==='spese'?x.v<0:x.v>0).forEach(x=>{const q=x.d.slice(0,7);m[q]=(m[q]||0)+Math.abs(x.v)});return Object.keys(m).sort().map(q=>({d:new Date(+q.slice(0,4),+q.slice(5,7),0),v:m[q],m:q}))}
+  if(k==='spese'||k==='entrate'){const m={};D.mov.filter(x=>k==='spese'?uscite(x):entr(x)).forEach(x=>{const q=x.d.slice(0,7);m[q]=(m[q]||0)+Math.abs(x.v)});return Object.keys(m).sort().map(q=>({d:new Date(+q.slice(0,4),+q.slice(5,7),0),v:m[q],m:q}))}
   let f=null,now=tot();
   if(k.startsWith('sez:')){const z=k.slice(4);f=x=>sezOf(x)===z;now=D.conti.filter(c=>c.s===z).reduce((s,c)=>s+c.v,0)}
   else if(k.startsWith('conto:')){const n=k.slice(6);f=x=>x.n===n;const c=D.conti.find(c=>c.n===n);now=c?c.v:null}
@@ -223,13 +223,13 @@ investimenti:{t:'INVESTIMENTI',v:()=>D.conti.filter(c=>c.s==='investimenti').red
 previdenza:{t:'PREVIDENZA',sez:['previdenza'],v(){return D.conti.filter(c=>c.s==='previdenza').reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Fondi pensione e TFR: aggiornali quando ricevi l’estratto.</span>',
   html(){return editor(this.sez,'Piani')+`<h2>Andamento</h2><p class="note">Valore di fine mese.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},draw(){lines(this.sez)}},
 spese:{t:'SPESE',v(){return -D.mov.filter(x=>uscite(x)&&yr(x)===anno&&(mese<0||mo(x)===mese)).reduce((s,x)=>s+x.v,0)},
-  chg(){const M=D.mov.filter(x=>yr(x)===anno&&(mese<0||mo(x)===mese));const e=M.filter(x=>x.v>0).reduce((s,x)=>s+x.v,0),u=-M.filter(uscite).reduce((s,x)=>s+x.v,0);const C=cmpP();let cm='';if(C){const N=D.mov.filter(inP(C[0],C[1])),uo=-N.filter(uscite).reduce((s,x)=>s+x.v,0)||0;cm=`<span>Uscite rispetto a ${esc(perName(C[0],C[1]))} (${esc(eur(uo))}): ${dlt(u,uo)||'—'}</span>`}
+  chg(){const M=D.mov.filter(x=>yr(x)===anno&&(mese<0||mo(x)===mese));const e=M.filter(entr).reduce((s,x)=>s+x.v,0),u=-M.filter(uscite).reduce((s,x)=>s+x.v,0);const C=cmpP();let cm='';if(C){const N=D.mov.filter(inP(C[0],C[1])),uo=-N.filter(uscite).reduce((s,x)=>s+x.v,0)||0;cm=`<span>Uscite rispetto a ${esc(perName(C[0],C[1]))} (${esc(eur(uo))}): ${dlt(u,uo)||'—'}</span>`}
   return `<span>${esc(mese<0?'Anno '+anno:MESI[mese]+' '+anno)} · entrate ${esc(eur(e))}</span>${e?`<span class="pill">Risparmio ${esc(((e-u)/e*100).toLocaleString('it-IT',{maximumFractionDigits:0}))}%</span>`:''}${cm}`},
   html(){const anni=[...new Set(D.mov.map(yr))].sort();if(!anni.includes(anno))anni.push(anno);
    const M=D.mov.filter(x=>yr(x)===anno&&(mese<0||mo(x)===mese)),U=M.filter(uscite),f=mese<0?1:1/12;const by={};U.forEach(x=>by[x.c]=(by[x.c]||0)-x.v);const C=cmpP(),byo={};if(C)D.mov.filter(inP(C[0],C[1])).filter(uscite).forEach(x=>byo[x.c]=(byo[x.c]||0)-x.v);
    const cats=[...new Set([...D.categorie.map(c=>c.n),...Object.keys(by),...Object.keys(byo)])].map(n=>({n,v:by[n]||0,b:(D.categorie.find(c=>c.n===n)?.b||0)*f})).filter(c=>c.v||c.b||byo[c.n]).sort((a,b)=>b.v-a.v);
    const mx=Math.max(...cats.map(c=>Math.max(c.v,c.b)),1);
-   const mens=MESI.map((m,i)=>{const X=D.mov.filter(x=>yr(x)===anno&&mo(x)===i);return{m,e:X.filter(x=>x.v>0).reduce((s,x)=>s+x.v,0),u:-X.filter(uscite).reduce((s,x)=>s+x.v,0)}}),mm=Math.max(...mens.map(x=>Math.max(x.e,x.u)),1);
+   const mens=MESI.map((m,i)=>{const X=D.mov.filter(x=>yr(x)===anno&&mo(x)===i);return{m,e:X.filter(entr).reduce((s,x)=>s+x.v,0),u:-X.filter(uscite).reduce((s,x)=>s+x.v,0)}}),mm=Math.max(...mens.map(x=>Math.max(x.e,x.u)),1);
    const opts=catOpts();
    return `<div class="row" style="margin:22px 0 8px">${seg('yy',anni.map(a=>[a,a]),anno)}${seg('mm',[[-1,'Anno'],...MESI.map((m,i)=>[i,m])],mese)}</div><div class="row" style="margin:0 0 8px">${seg('cf',[['','Nessun confronto'],['y',mese<0?'vs anno prima':'vs stesso mese anno prima'],['p',mese<0?'':'vs mese prima']].filter(x=>x[1]),cmp)}</div>
    ${banner()}
@@ -256,7 +256,7 @@ impostazioni:{t:'IMPOSTAZIONI',v:()=>tot(),chg:()=>'<span>Scegli cosa tracciare,
     el.innerHTML=(L.length?L.map(x=>`<p style="margin-bottom:2px"><b>${esc(NM[x.banca]||x.banca)}</b> collegata · ${esc(x.conti.join(', '))}${x.scade?` · da riconfermare entro il ${dt(x.scade)}`:''}</p><p class="note" style="margin-top:0">Ultima lettura: ${esc(/ 429:/.test(x.esito||'')?'limite giornaliero della banca raggiunto, riprovo domattina alle 7':(x.esito||'mai'))}</p>`).join(''):'<p class="note">Nessuna banca collegata.</p>')+
     `<div class="row">${disp.map(n=>`<button class="btn${L.some(x=>x.banca===n)?' ghost':''}" data-bcollega="${esc(n)}">${L.some(x=>x.banca===n)?'Ricollega':'Collega'} ${esc(NM[n]||n)}</button>`).join('')}${L.length?'<button class="btn ghost" data-bagg>Aggiorna ora</button>':''}</div>${L.length?'<p class="note">Le banche permettono solo circa 4 letture al giorno: la lettura automatica delle 7 basta, usa "Aggiorna ora" solo se serve.</p>':''}`}).catch(()=>{})}}
 };
-const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate'];
+const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate','Trasferimento'];
 const selCat=c=>`<select data-cat aria-label="Categoria">${[...new Set([c,...catOpts()])].map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
 const catRow=(n,b)=>`<tr><td><input data-cn value="${esc(n)}" aria-label="Categoria"></td><td class="r"><input class="num" data-cb inputmode="decimal" value="${esc(b)}" aria-label="Tetto annuale"></td><td class="r"><button class="x" data-delcat aria-label="Elimina">✕</button></td></tr>`;
 const AUTO=['Trade Republic','Liquidità TR','Private Equity TR'];
