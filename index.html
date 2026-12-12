@@ -251,8 +251,10 @@ impostazioni:{t:'IMPOSTAZIONI',v:()=>tot(),chg:()=>'<span>Scegli cosa tracciare,
    <div class="card" style="margin-top:26px"><h2>Banca</h2><p class="note">Collegamento in sola lettura: ogni mattina leggo i movimenti e il saldo. Le spese che hai già messo tu (comando rapido, a mano) non vengono duplicate.</p><div id="banca"><p class="note">Controllo il collegamento…</p></div></div>`},
   draw(){call('bancaStato').then(b=>{const el=$('banca');if(!el)return;
     if(!b.configurata){el.innerHTML='<p class="note">Manca la chiave di Enable Banking: segui i passaggi che ti ho scritto in chat.</p>';return}
-    el.innerHTML=(b.collegata?`<p><b>${esc(b.banca)}</b> collegata · ${esc(b.conti.join(', '))}${b.scade?` · da riconfermare entro il ${esc(b.scade.slice(8,10)+'/'+b.scade.slice(5,7)+'/'+b.scade.slice(0,4))}`:''}</p><p class="note">Ultima lettura: ${esc(b.esito||'mai')}</p>`:'<p class="note">Nessuna banca collegata.</p>')+
-    `<div class="row"><button class="btn" data-bcollega>${b.collegata?'Ricollega Banco BPM':'Collega Banco BPM'}</button>${b.collegata?'<button class="btn ghost" data-bagg>Aggiorna ora</button>':''}</div>`}).catch(()=>{})}}
+    const dt=x=>x?esc(x.slice(8,10)+'/'+x.slice(5,7)+'/'+x.slice(0,4)):'',NM={'Banco BPM':'Banco BPM','FinecoBank':'Fineco'};
+    const L=b.banche||(b.collegata?[{banca:b.banca,scade:b.scade,conti:b.conti,esito:b.esito}]:[]),disp=b.disponibili||['Banco BPM'];
+    el.innerHTML=(L.length?L.map(x=>`<p style="margin-bottom:2px"><b>${esc(NM[x.banca]||x.banca)}</b> collegata · ${esc(x.conti.join(', '))}${x.scade?` · da riconfermare entro il ${dt(x.scade)}`:''}</p><p class="note" style="margin-top:0">Ultima lettura: ${esc(x.esito||'mai')}</p>`).join(''):'<p class="note">Nessuna banca collegata.</p>')+
+    `<div class="row">${disp.map(n=>`<button class="btn${L.some(x=>x.banca===n)?' ghost':''}" data-bcollega="${esc(n)}">${L.some(x=>x.banca===n)?'Ricollega':'Collega'} ${esc(NM[n]||n)}</button>`).join('')}${L.length?'<button class="btn ghost" data-bagg>Aggiorna ora</button>':''}</div>`}).catch(()=>{})}}
 };
 const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate'];
 const selCat=c=>`<select data-cat aria-label="Categoria">${[...new Set([c,...catOpts()])].map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
@@ -316,7 +318,7 @@ function render(){tools();const S=D.sezioni,items=[['patrimonio','Patrimonio'],[
 
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if('esci' in b.dataset){esci();return}
-  if('bcollega' in b.dataset){b.disabled=true;b.textContent='Apro la banca…';try{const r=await call('bancaInizia');location.href=r.url}catch(e){b.disabled=false;b.textContent='Collega Banco BPM'}return}
+  if('bcollega' in b.dataset){const t=b.textContent;b.disabled=true;b.textContent='Apro la banca…';try{const r=await call('bancaInizia',b.dataset.bcollega||'Banco BPM');location.href=r.url}catch(e){b.disabled=false;b.textContent=t}return}
   if('bagg' in b.dataset){b.disabled=true;b.textContent='Leggo…';try{const r=await call('bancaAggiorna');toast(r.aggiunti+' movimenti nuovi dalla banca');setD(r.data)}catch(e){b.disabled=false;b.textContent='Aggiorna ora'}return}
   if('priv' in b.dataset){priv=!priv;ls('priv',priv?'1':'0');applyPref();render();return}
   if('tema' in b.dataset){tema=isDark()?'light':'dark';ls('tema',tema);applyPref();render();return}
