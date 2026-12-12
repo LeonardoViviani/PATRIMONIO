@@ -89,6 +89,7 @@ nav .esci{color:var(--sub)}
 .bar{height:10px;border-radius:99px;background:var(--grey);overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--up);border-radius:99px}
 .pj input{width:110px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);font:15px Inter,sans-serif}
 table.rt td,table.rt th{padding:6px 8px}
+.lnk{background:none;border:0;color:var(--sub);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;padding:0}
 </style>
 </head>
 <body>
@@ -379,7 +380,9 @@ function rendHtml(){if(!D.pos.length)return'';const inv=trInv(),val=trVal(),g=va
   <div class="an"><div><span>Versato in totale</span><b>${esc(eur(inv))}</b></div><div><span>Guadagno di mercato</span><b class="${cls(g)}">${esc(sgn(g))} (${esc(pct(inv>0?g/inv*100:NaN))})</b></div><div><span>Valore oggi</span><b>${esc(eur(val))}</b></div></div>
   ${R.length?`<table class="rt"><tr><th>Anno</th><th class="r">Inizio</th><th class="r">Versato (PAC)</th><th class="r">Fine</th><th class="r">Guadagno</th><th class="r">Rend.</th></tr>${R.map(x=>`<tr><td>${esc(x.a)}${x.a===String(new Date().getFullYear())?' (a oggi)':''}</td><td class="r">${esc(eur(x.v0))}</td><td class="r">${esc(eur(x.ver))}</td><td class="r">${esc(eur(x.v1))}</td><td class="r ${cls(x.g)}">${esc(sgn(x.g))}</td><td class="r ${cls(x.r)}">${esc(pct(x.r))}</td></tr>`).join('')}</table><p class="note" style="margin:6px 0 0">Il versato per anno viene dai movimenti con categoria «Investimenti».</p>`:''}</div>`}
 let AL=null;try{AL=JSON.parse(localStorage.pat_alloc||'null')}catch(e){}
-function alInit(){if(!AL||typeof AL!=='object')AL={};if(AL.az==null)AL.az=70;if(!AL.plan)AL.plan=D.pac&&D.pac.length?D.pac:[];if(AL.pac==null)AL.pac=AL.plan.reduce((s,x)=>s+(+x.e||0),0)||Math.round(pacMedio())||200}
+const PAC_DEF=[{isin:'IE00BJ0KDQ92',n:'MSCI World USD (Acc)',e:55},{isin:'IE00B5BMR087',n:'Core S&P 500 USD (Acc)',e:50},{isin:'US67066G1040',n:'NVIDIA',e:25},{isin:'LU1650487413',n:'Euro Gov Bond 1-3Y EUR (Acc)',e:20},{isin:'LU1650489385',n:'Euro Gov Bond 10-15Y EUR (Acc)',e:20},{isin:'IE00B4ND3602',n:'Physical Gold USD (Acc)',e:20},{isin:'IE00BKM4GZ66',n:'Core MSCI EM IMI USD (Acc)',e:10}];
+let alTutti=false;
+function alInit(){if(!AL||typeof AL!=='object')AL={};if(AL.az==null)AL.az=70;if(!AL.mio)AL.plan=D.pac&&D.pac.length?D.pac:(D.nome==='Leo'?PAC_DEF:[]);if(AL.pac==null)AL.pac=AL.plan.reduce((s,x)=>s+(+x.e||0),0)||Math.round(pacMedio())||200}
 const alCl=n=>{const c=CLS(n);return c==='Obbligazionario'||c==='Oro'?'ob':c==='Azionario'||c==='Private equity'?'az':'fuori'};
 function alCalc(){const P=D.pos.filter(p=>p.isin!=='CASH'&&p.v>0),cur={az:0,ob:0,fuori:0};P.forEach(p=>cur[alCl(p.n)]+=p.v);
   const pac=AL.pac,tg={az:AL.az/100,ob:1-AL.az/100},base=cur.az+cur.ob,tot=base+pac,gap={};['az','ob'].forEach(k=>gap[k]=Math.max(0,tot*tg[k]-cur[k]));
@@ -387,11 +390,11 @@ function alCalc(){const P=D.pos.filter(p=>p.isin!=='CASH'&&p.v>0),cur={az:0,ob:0
   let mesi=0;{let a=cur.az,o=cur.ob;while(mesi<240&&o/(a+o||1)<tg.ob-0.01){const t=a+o+pac,ga=Math.max(0,t*tg.az-a),go=Math.max(0,t*tg.ob-o),g=ga+go||1;a+=pac*ga/g;o+=pac*go/g;mesi++}}
   const names={};P.forEach(p=>names[p.isin]=p.n);AL.plan.forEach(x=>{if(!names[x.isin])names[x.isin]=x.n});
   const rows=Object.keys(names).filter(i=>alCl(names[i])!=='fuori').map(i=>({isin:i,n:names[i],k:alCl(names[i]),e:+((AL.plan.find(x=>x.isin===i)||{}).e||0)}));
-  const gs={az:0,ob:0};rows.forEach(r=>gs[r.k]+=r.e);
+  const gs={az:0,ob:0};rows.forEach(r=>gs[r.k]+=r.e);const vis=rows.filter(r=>alTutti||!AL.plan.length||r.e>0);
   rows.forEach(r=>{const w=gs[r.k]>0?r.e/gs[r.k]:0;r.nuovo=pac*tg[r.k]*w;r.rec=rec[r.k]*w});
   ['az','ob'].forEach(k=>{if(!gs[k]){const L=rows.filter(r=>r.k===k),sv=L.reduce((s,r)=>s+(P.find(p=>p.isin===r.isin)||{v:0}).v,0)||1;L.forEach(r=>{const w=(P.find(p=>p.isin===r.isin)||{v:0}).v/sv;r.nuovo=pac*tg[k]*w;r.rec=rec[k]*w})}});
-  rows.sort((x,y)=>x.k.localeCompare(y.k)||y.e-x.e||x.n.localeCompare(y.n));
-  return{cur,base,rec,mesi,rows,gs,tg}}
+  vis.sort((x,y)=>x.k.localeCompare(y.k)||y.e-x.e||x.n.localeCompare(y.n));
+  return{cur,base,rec,mesi,rows:vis,gs,tg,nasc:rows.length-vis.length}}
 function alHtml(){if(!D.pos.length)return'';alInit();const r=alCalc(),pc=k=>r.base?r.cur[k]/r.base*100:0,eu=v=>eur(Math.round(v)),pp=v=>v.toLocaleString('it-IT',{maximumFractionDigits:1})+'%',ora=r.gs.az+r.gs.ob;
   const grp=k=>k==='az'?'Azioni':'Obbligazioni e oro';
   return `<div class="card pj al" style="margin-top:26px"><h2>Il tuo PAC e il ${AL.az}/${100-AL.az}</h2><p class="note">Azioni contro obbligazioni + oro, solo Trade Republic. Scrivi il nuovo importo del PAC: ti dico come dividerlo. Non si vende niente: per riequilibrare si usano solo i soldi nuovi.</p>
@@ -399,11 +402,12 @@ function alHtml(){if(!D.pos.length)return'';alInit();const r=alCalc(),pc=k=>r.ba
   <div class="an"><div><span>Azioni oggi</span><b>${esc(pp(pc('az')))}</b><span>${esc(eu(r.cur.az))}</span></div><div><span>Obbligazioni e oro oggi</span><b class="${pc('ob')<100-AL.az-1?'neg':''}">${esc(pp(pc('ob')))}</b><span>${esc(eu(r.cur.ob))} · obiettivo ${100-AL.az}%</span></div><div><span>Torni al ${AL.az}/${100-AL.az} in</span><b>${r.mesi>=240?'oltre 20 anni':r.mesi===0?'ci sei già':esc(r.mesi+(r.mesi===1?' mese':' mesi'))}</b><span>usando la colonna «per recuperare»</span></div></div>
   <div style="overflow-x:auto"><table class="rt"><tr><th>Strumento</th><th class="r">Piano oggi</th><th class="r">Nuovo piano</th><th class="r">Per recuperare</th></tr>
   ${['az','ob'].map(k=>`<tr><td colspan="4" class="note" style="padding-top:12px">${grp(k)} · ${esc(eu(AL.pac*r.tg[k]))} su ${esc(eu(AL.pac))}</td></tr>`+r.rows.filter(x=>x.k===k).map(x=>`<tr><td>${esc(x.n)}</td><td class="r"><input class="alv" data-isin="${esc(x.isin)}" data-n="${esc(x.n)}" inputmode="decimal" value="${x.e||''}" placeholder="0" style="width:70px;text-align:right"></td><td class="r">${x.nuovo>=0.5?esc(eu(x.nuovo)):'–'}</td><td class="r">${x.rec>=0.5?esc(eu(x.rec)):'–'}</td></tr>`).join('')).join('')}
-  <tr class="t"><td>Totale al mese</td><td class="r">${esc(eu(ora))}</td><td class="r">${esc(eu(AL.pac))}</td><td class="r">${esc(eu(AL.pac))}</td></tr></table></div>
-  <p class="note" style="margin:6px 0 0"><b>Nuovo piano</b>: stesse proporzioni di oggi tra i tuoi ETF, portate a ${AL.az}/${100-AL.az} sul nuovo importo. È quello da impostare su Trade Republic per restare in equilibrio. <b>Per recuperare</b>: finché sei sotto con obbligazioni e oro, mettere lì i soldi nuovi ti riporta al ${AL.az}/${100-AL.az} senza vendere; poi torni al nuovo piano. «Piano oggi» si modifica: scrivi gli importi del tuo piano di risparmio.</p></div>`}
+  <tr class="t"><td>Totale al mese</td><td class="r">${esc(eu(ora))}</td><td class="r">${esc(eu(AL.pac))}</td><td class="r">${esc(eu(AL.pac))}</td></tr></table></div>${r.nasc||alTutti?`<p style="margin:6px 0"><button class="lnk" id="altt">${alTutti?'Mostra solo il piano':'Aggiungi un titolo al piano ('+r.nasc+' altri)'}</button></p>`:''}
+  <p class="note" style="margin:6px 0 0"><b>Nuovo piano</b>: stesse proporzioni di oggi tra i tuoi ETF, portate a ${AL.az}/${100-AL.az} sul nuovo importo. È quello da impostare su Trade Republic per restare in equilibrio. <b>Per recuperare</b>: finché sei sotto con obbligazioni e oro, mettere lì i soldi nuovi ti riporta al ${AL.az}/${100-AL.az} senza vendere; poi torni al nuovo piano. «Piano oggi» è letto dal tuo piano di risparmio su Trade Republic; puoi cambiarlo scrivendo gli importi.</p></div>`}
 function alSave(){localStorage.pat_alloc=JSON.stringify(AL);call('salvaImpostazioni',{pac:AL.plan}).catch(()=>{})}
 function alBind(){[['alp','pac'],['ala','az']].forEach(([id,k])=>{const i=$(id);if(i)i.onchange=()=>{let v=Math.max(0,+String(i.value).replace(',','.')||0);if(k==='az')v=Math.min(100,Math.round(v));AL[k]=v;localStorage.pat_alloc=JSON.stringify(AL);render()}});
-  document.querySelectorAll('.alv').forEach(i=>i.onchange=()=>{const v=Math.max(0,+String(i.value).replace(',','.')||0),isin=i.dataset.isin;AL.plan=AL.plan.filter(x=>x.isin!==isin);if(v)AL.plan.push({isin,n:i.dataset.n,e:v});alSave();render()})}
+  document.querySelectorAll('.alv').forEach(i=>i.onchange=()=>{const v=Math.max(0,+String(i.value).replace(',','.')||0),isin=i.dataset.isin;AL.plan=AL.plan.filter(x=>x.isin!==isin);if(v)AL.plan.push({isin,n:i.dataset.n,e:v});AL.mio=1;alSave();render()});
+  const t=$('altt');if(t)t.onclick=()=>{alTutti=!alTutti;render()}}
 function fondoHtml(){const liq=D.conti.filter(c=>c.s==='liquidita').reduce((s,c)=>s+c.v,0),sp=spesaMedia();if(!(sp>0))return'';const m=liq/sp,obj=6;
   return `<div class="card" style="margin-top:26px"><h2>Fondo emergenza</h2><p class="note">Per quanti mesi la liquidità copre le tue spese, se domani si fermassero le entrate. Spesa media degli ultimi 12 mesi, senza trasferimenti e investimenti.</p>
   <div class="an"><div><span>Mesi coperti</span><b class="${m>=obj?'pos':m>=3?'':'neg'}">${esc(m.toLocaleString('it-IT',{maximumFractionDigits:1}))} mesi</b></div><div><span>Liquidità</span><b>${esc(eur(liq))}</b></div><div><span>Spesa media al mese</span><b>${esc(eur(sp))}</b></div></div>
