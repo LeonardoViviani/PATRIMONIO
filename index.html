@@ -211,10 +211,10 @@ patrimonio:{t:'PATRIMONIO TOTALE',v:()=>tot(),chg(){const h=hist();const p=h.fil
    return `<div style="margin-top:22px"><div class="head"><div><h2>Andamento</h2><select id="campo" class="campo">${campi().map(([k,l])=>`<option value="${esc(k)}"${k===campo?' selected':''}>${esc(l)}</option>`).join('')}</select></div>${seg('rg',[['6M','6M'],['YTD','YTD'],['1A','1A'],['MAX','MAX']],range)}</div><div class="fig"><svg id="ch"></svg></div></div>
    <div class="kpis">${Object.entries(by).filter(([,v])=>v).map(([s,v])=>`<div><span>${esc(SEZ[s]||s)}</span><b>${esc(eur(v))}</b><span>${esc((v/t*100).toLocaleString('it-IT',{maximumFractionDigits:1}))}% del totale</span></div>`).join('')}</div>
    <div class="tm" id="tm"></div><div class="legend">${Object.keys(by).map(s=>`<span><i style="background:${(COL[s]||COL.altro)[0]}"></i>${esc(SEZ[s]||s)}</span>`).join('')}</div>
-${proiezHtml()}${pilHtml()}`},
+${proiezHtml()}${pilHtml()}${editor(['casa','altro'],'Casa e altro')}`},
   draw(){const items=[];conti().forEach(c=>{if(c.n==='Trade Republic'&&D.sezioni.investimenti!==false&&D.pos.length){D.pos.filter(p=>!/private/i.test(p.n)).forEach(p=>items.push({n:p.n,v:p.v,s:'investimenti'}))}else items.push({n:c.n,v:c.v,s:c.s})});
    treemap($('tm'),items,x=>COL[x.s]||COL.altro);proiezDraw();chart($('ch'),[{pts:ranged(serie(campo)),c:campo==='spese'?'var(--cor)':campo==='entrate'?'#2e9e6b':'#e0a800'}],{empty:'Nessun dato per questo campo.'})}},
-conti:{t:'LIQUIDITÀ',sez:['liquidita','casa','altro'],v(){return D.conti.filter(c=>this.sez.includes(c.s)).reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Aggiorna i saldi a fine mese: bastano pochi secondi.</span>',
+conti:{t:'LIQUIDITÀ',sez:['liquidita'],v(){return D.conti.filter(c=>this.sez.includes(c.s)).reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Aggiorna i saldi a fine mese: bastano pochi secondi.</span>',
   html(){return fondoHtml()+editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
   draw(){lines(this.sez)}},
 investimenti:{t:'INVESTIMENTI',v:()=>D.conti.filter(c=>c.s==='investimenti').reduce((s,c)=>s+c.v,0),
