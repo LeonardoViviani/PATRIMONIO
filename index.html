@@ -233,6 +233,7 @@ previdenza:{t:'PREVIDENZA',sez:['previdenza'],v(){return D.conti.filter(c=>c.s==
   html(){return editor(this.sez,'Piani')+`<h2>Andamento</h2><p class="note">Valore di fine mese.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},draw(){lines(this.sez)}},
 spese:{t:'SPESE',v(){return -D.mov.filter(x=>uscite(x)&&yr(x)===anno&&(mese<0||mo(x)===mese)).reduce((s,x)=>s+x.v,0)},
   chg(){const M=D.mov.filter(x=>yr(x)===anno&&(mese<0||mo(x)===mese));const e=M.filter(entr).reduce((s,x)=>s+x.v,0),u=-M.filter(uscite).reduce((s,x)=>s+x.v,0);const C=cmpP();let cm='';if(C){const N=D.mov.filter(inP(C[0],C[1])),uo=-N.filter(uscite).reduce((s,x)=>s+x.v,0)||0;cm=`<span>Uscite rispetto a ${esc(perName(C[0],C[1]))} (${esc(eur(uo))}): ${dlt(u,uo)||'—'}</span>`}
+  if(!M.length&&D.mov.length){const ys=[...new Set(D.mov.map(yr))].sort();return `<span>Nessun movimento ${esc(mese<0?'nel '+anno:'a '+MESI[mese].toLowerCase()+' '+anno)}. Gli anni con dati sono: ${esc(ys.join(', '))}: sceglilo qui sotto.</span>`}
   return `<span>${esc(mese<0?'Anno '+anno:MESI[mese]+' '+anno)} · entrate ${esc(eur(e))}</span>${e?`<span class="pill">Risparmio ${esc(((e-u)/e*100).toLocaleString('it-IT',{maximumFractionDigits:0}))}%</span>`:''}${cm}`},
   html(){const anni=[...new Set(D.mov.map(yr))].sort();if(!anni.includes(anno))anni.push(anno);
    const M=D.mov.filter(x=>yr(x)===anno&&(mese<0||mo(x)===mese)),U=M.filter(uscite),f=mese<0?1:1/12;const by={};U.forEach(x=>by[x.c]=(by[x.c]||0)-x.v);const C=cmpP(),byo={};if(C)D.mov.filter(inP(C[0],C[1])).filter(uscite).forEach(x=>byo[x.c]=(byo[x.c]||0)-x.v);
@@ -422,10 +423,23 @@ function analizza(f){const P=mesiPivot(f.rows,f);f.mov=[];f.illeg=[];f.tot=0;f.t
   f.soloPos=c.aC>=0&&pos>neg;if(f.pos===undefined)f.pos=f.soloPos;
   f.mov=tmp.map(m=>{const e=ENTR.test(m.t+' '+m.cf);if(m.cf&&!/^(altre entrate|entrate)$/i.test(m.cf))return{...m,v:e?Math.abs(m.v):-Math.abs(m.v)};return f.pos?{...m,v:e?Math.abs(m.v):-m.v}:m})}
 const catDi=s=>{s=String(s||'').trim();if(!s)return'';const x=D.categorie.find(c=>c.n.toLowerCase()===s.toLowerCase());if(x)return x.n;if(/^stipend/i.test(s))return'Stipendio';return(s[0].toUpperCase()+s.slice(1)).slice(0,30)};
+const normC=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function catVicina(s){/* abbina la categoria del file a una del sito solo se è praticamente la stessa (maiuscole, accenti, plurale) */
+  const k=normC(s),rad=x=>x.replace(/[aeio]$/,'');if(!k)return'';const L=D.categorie.map(c=>c.n);
+  return L.find(n=>normC(n)===k)||L.find(n=>{const m=normC(n);return m.length>=4&&k.length>=4&&(rad(m)===rad(k)||(m.startsWith(k)||k.startsWith(m))&&Math.abs(m.length-k.length)<=3)})||''}
+const catMap=s=>{const k=normC(s);if(ST.map&&ST.map[k]!==undefined)return ST.map[k];return catVicina(s)||catDi(s)};
+function catFile(){const C={};ST.fogli.forEach(f=>{if(f.escluso)return;f.mov.forEach(m=>{if(!m.cf||m.v>=0||/^stipend/i.test(m.cf))return;const k=normC(m.cf);if(!k)return;(C[k]=C[k]||{n:m.cf.trim(),v:0,q:0}).v-=m.v;C[k].q++})});
+  return Object.entries(C).map(([k,x])=>({k,...x})).sort((a,b)=>b.v-a.v)}
+function catCard(){const F=catFile();if(!F.length)return'';if(ST.solo===undefined)ST.solo=!D.mov.some(x=>x.v<0&&D.categorie.some(c=>c.n===x.c));
+  const opz=x=>{const cur=catMap(x.n),nuova=catDi(x.n);const L=[...new Set([nuova,...D.categorie.map(c=>c.n),'Da classificare'])];
+    return`<select data-smap="${esc(x.k)}" aria-label="Categoria nel sito per ${esc(x.n)}">${L.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}${n===nuova&&!D.categorie.some(c=>c.n===n)?' (nuova)':''}</option>`).join('')}</select>`};
+  return`<div class="card" style="margin-top:26px"><h2>Le sue categorie</h2><p class="note">Ho trovato queste categorie nei file. A destra c’è dove finiscono nel sito: tengo i suoi nomi, e se una c’è già con lo stesso nome la uso. Puoi cambiarle.</p>
+  <table>${F.map(x=>`<tr><td><b>${esc(x.n)}</b> <span class="foot">${x.q} spese · ${esc(eur(x.v))}</span></td><td class="r">${opz(x)}</td></tr>`).join('')}</table>
+  <label class="row foot" style="margin-top:10px"><input type="checkbox" data-ssolo ${ST.solo?'checked':''} style="min-height:auto;width:18px;height:18px">Usa solo queste categorie (tolgo quelle di partenza che non usa nessuna spesa)</label></div>`}
 function riepilogo(){const tutti=[],viste=new Map(),esist=new Set(D.mov.map(x=>x.d+'|'+x.v.toFixed(2)));let dupFile=0,dupStesso=0,gia=0;const cnt={};const nuove=new Set();
   ST.fogli.forEach((f,fi)=>{if(f.escluso)return;f.mov.forEach(m=>{const k=m.d+'|'+m.v.toFixed(2)+'|'+m.t.toLowerCase();
     if(viste.has(k)&&viste.get(k)!==fi){dupFile++;return}const nn=(cnt[k]||0)+1;cnt[k]=nn;if(nn>1)dupStesso++;viste.set(k,fi);const tt=nn>1?m.t+' ·'+nn:m.t;
-    if(esist.has(m.d+'|'+m.v.toFixed(2)))gia++;const c=m.cf?catDi(m.cf):'';if(c&&!D.categorie.some(x=>x.n===c)&&!['Stipendio','Altre entrate'].includes(c)&&m.v<0)nuove.add(c);
+    if(esist.has(m.d+'|'+m.v.toFixed(2)))gia++;const c=m.cf?catMap(m.cf):'';if(c&&!D.categorie.some(x=>x.n===c)&&!['Stipendio','Altre entrate','Da classificare'].includes(c)&&m.v<0)nuove.add(c);
     tutti.push({d:m.d,v:m.v,t:tt.slice(0,120),c:c||guess(m.t,m.v),f:'storico'})})});
   return{tutti,dupFile,dupStesso,gia,nuove:[...nuove]}}
 async function leggiStorico(files){toast('Leggo i file…');await loadXLSX();for(const file of files){const buf=await file.arrayBuffer();let wb;
@@ -449,7 +463,7 @@ function storicoHtml(){if(!ST.fogli.length)return`<div class="card" style="margi
   if(R.gia)chk.push(`ℹ ${R.gia} movimenti sembrano già presenti nel sito: non li duplico.`);
   chk.push(vuoti?`⚠ <b>${vuoti}</b> mesi senza spese in mezzo al periodo (in giallo): forse manca un file.`:'✓ Nessun mese vuoto in mezzo.');if(alti)chk.push(`⚠ ${alti} mesi molto più alti del solito (⚠): controlla che non ci sia una riga sbagliata.`);
   if(R.nuove.length)chk.push(`ℹ Categorie nuove dal tuo foglio, le aggiungo: ${esc(R.nuove.join(', '))}.`);
-  return`<div class="card" style="margin-top:26px"><h2>Controlli</h2>${chk.map(x=>`<p style="margin:6px 0">${x}</p>`).join('')}</div>
+  return`<div class="card" style="margin-top:26px"><h2>Controlli</h2>${chk.map(x=>`<p style="margin:6px 0">${x}</p>`).join('')}</div>${catCard()}
   <div class="card" style="margin-top:26px"><h2>Spese mese per mese</h2><p class="note">Confronta questi totali con il tuo foglio: se tornano, è tutto giusto.</p><div style="overflow-x:auto"><table><tr><th>Anno</th>${MESI.map(m=>`<th class="r">${esc(m.slice(0,3))}</th>`).join('')}<th class="r">Totale</th></tr>${tab}</table></div></div>
   <div class="card" style="margin-top:26px"><h2>File letti</h2>${ST.fogli.map((f,fi)=>{if(f.errore)return`<p><b>${esc(f.nome)}</b>: ${esc(f.errore)}</p>`;
     const s=f.mov.reduce((x,m)=>x+m.v,0),tot=f.totFile!=null&&f.tipo==='righe'?(Math.abs(Math.abs(f.totFile)-Math.abs(s))<0.02?' · il totale scritto nel file torna ✓':` · ⚠ il totale scritto nel file è ${esc(eur(Math.abs(f.totFile),2))}, io ne leggo ${esc(eur(Math.abs(s),2))}`):'';
@@ -461,8 +475,11 @@ function storicoHtml(){if(!ST.fogli.length)return`<div class="card" style="margi
    <label class="btn ghost sm" style="display:inline-flex;align-items:center;margin-top:8px">+ Aggiungi altri file<input type="file" id="stfile" accept=".xlsx,.xls,.csv,.ods,.txt" multiple hidden></label></div>
   <div class="row" style="margin-top:20px"><button class="btn" id="stimp"${L.length?'':' disabled'}>Importa ${L.length} movimenti</button><button class="btn ghost" id="stno">Annulla</button></div>`}
 async function importaStorico(b){const R=ST.R;if(!R||!R.tutti.length)return;b.disabled=true;
-  try{if(R.nuove.length)setD(await call('salvaImpostazioni',{categorie:[...D.categorie,...R.nuove.map(n=>({n,b:0}))]}));
+  try{let cats=[...D.categorie,...R.nuove.map(n=>({n,b:0}))];
+    if(ST.solo){const usate=new Set([...D.mov.map(x=>x.c),...R.tutti.map(x=>x.c)]);cats=cats.filter(c=>usate.has(c.n))}
+    if(R.nuove.length||cats.length!==D.categorie.length+R.nuove.length)setD(await call('salvaImpostazioni',{categorie:cats}));
     let ag=0,sa=0,r;for(let i=0;i<R.tutti.length;i+=300){b.textContent=`Importo… ${Math.min(i+300,R.tutti.length)}/${R.tutti.length}`;r=await call('aggiungiMovimenti',R.tutti.slice(i,i+300));ag+=r.aggiunti;sa+=r.saltati}
+    const ys=[...new Set(R.tutti.map(x=>+x.d.slice(0,4)))];if(!r.data.mov.some(x=>+x.d.slice(0,4)===anno&&x.v<0)&&ys.length){anno=Math.max(...ys);mese=-1}
     ST={fogli:[]};view='spese';setD(r.data);toast(`${ag} movimenti importati${sa?`, ${sa} erano già presenti`:''}`)}catch(e){b.disabled=false;b.textContent='Riprova'}}
 
 
@@ -626,6 +643,8 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='stfile'&&t.files.length){leggiStorico([...t.files]);return}
   if('scol' in t.dataset){const [fi,k]=t.dataset.scol.split(':'),f=ST.fogli[+fi];f.c[k]=+t.value;if(k==='aC'&&+t.value>=0)f.c.uC=f.c.eC=-1;if((k==='uC'||k==='eC')&&+t.value>=0)f.c.aC=-1;f.pos=undefined;analizza(f);render();return}
   if('sinc' in t.dataset){const f=ST.fogli[+t.dataset.sinc];f.escluso=!t.checked;render();return}
+  if('smap' in t.dataset){(ST.map=ST.map||{})[t.dataset.smap]=t.value;render();return}
+  if('ssolo' in t.dataset){ST.solo=t.checked;render();return}
   if('spos' in t.dataset){const f=ST.fogli[+t.dataset.spos];f.pos=t.checked;analizza(f);render();return}
   if('col' in t.dataset){imp[t.dataset.col]=+t.value;preview();return}
   if('cat' in t.dataset){const tr=t.closest('tr');setD(await call('cambiaCategoria',+tr.dataset.i,t.value,tr.dataset.key));toast('Categoria salvata');return}});
