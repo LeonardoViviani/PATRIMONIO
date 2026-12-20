@@ -392,16 +392,20 @@ function pdateX(v,f){const d=pdate(v);if(d)return d;const s=String(v??'').trim()
   if(m){const y=m[3]?(m[3].length===2?'20'+m[3]:m[3]):f.anno;if(y)return y+'-'+String(MESIX.indexOf(m[2])+1).padStart(2,'0')+'-'+m[1].padStart(2,'0')}
   if(f.mese>=0&&f.anno&&/^\d{1,2}$/.test(s)&&+s>=1&&+s<=31)return f.anno+'-'+String(f.mese+1).padStart(2,'0')+'-'+s.padStart(2,'0');return null}
 function colonne(rows,f){/* trova intestazione e colonne: data, descrizione, importo (o uscite/entrate), categoria */
-  const ok=c=>pdateX(c,f);let h=rows.findIndex((row,i)=>row.filter(c=>c!=='').length>=2&&rows.slice(i+1,i+5).some(n=>n.some(ok)));if(h<0)h=rows.findIndex(r=>r.filter(c=>typeof c==='string'&&c.trim()).length>=2);if(h<0)h=0;
+  const ok=c=>f.senzaDate?null:pdateX(c,f);
+  if(f.senzaDate){/* foglio del mese senza date: tengo solo la prima tabella a sinistra (a destra spesso c'è un riepilogo) */
+    const R=rows.slice(0,300),w=Math.max(...R.map(r=>r.length));let cut=w;for(let i=1;i<w;i++)if(R.every(r=>r[i]===''||r[i]==null)){cut=i;break}rows=rows.map(r=>r.slice(0,cut))}let h=rows.findIndex((row,i)=>row.filter(c=>c!=='').length>=2&&rows.slice(i+1,i+5).some(n=>n.some(ok)));if(h<0)h=rows.findIndex(r=>r.filter(c=>typeof c==='string'&&c.trim()).length>=2);if(h<0)h=0;
   const head=rows[h].map(x=>String(x??'')),body=rows.slice(h+1).filter(r=>r.some(c=>c!==''));const n=Math.max(head.length,...body.slice(0,50).map(r=>r.length));
   const score=t=>[...Array(n).keys()].map(i=>body.slice(0,60).filter(r=>t(r[i])).length),best=a=>{const m=Math.max(...a);return m>0?a.indexOf(m):-1};
   const lc=[...Array(n).keys()].map(i=>(head[i]||'').toLowerCase()),fh=re=>lc.findIndex(x=>re.test(x));
-  let dC=fh(/^data|^giorno|date/);if(dC<0||!score(ok)[dC])dC=best(score(ok));
+  let dC=fh(/^data|^giorno|date/);if(dC<0||!score(ok)[dC])dC=best(score(ok));if(f.senzaDate)dC=-1;
   let aC=fh(/importo|amount|ammontare|cifra|costo|prezzo|spesa|euro|€/),uC=fh(/dare|uscit|addebit/),eC=fh(/avere|entrat|accredit/),cC=fh(/categ|tipo|voce/),tC=fh(/descri|causal|dettagl|note|cosa|negozio|motivo/);
   if(aC>=0&&(aC===cC||!score(c=>isFinite(pnum(c)))[aC]))aC=-1;
   if(aC<0&&uC<0)aC=best(score(c=>isFinite(pnum(c))&&pnum(c)!==0&&!(c instanceof Date)).map((s,i)=>i===dC?0:s));
   const txt=c=>typeof c==='string'&&c.trim()&&!pdateX(c,f)&&!isFinite(pnum(c));
   if(cC<0){const cand=[...Array(n).keys()].filter(i=>i!==dC&&i!==aC&&i!==tC).map(i=>{const v=body.slice(0,200).map(r=>r[i]).filter(txt).map(s=>s.trim().toLowerCase());const u=new Set(v);return{i,ok:v.length>=4&&u.size<=Math.max(2,v.length/3)&&u.size<=30&&[...u].every(s=>s.length<=30)}}).filter(x=>x.ok);if(cand.length)cC=cand[0].i}
+  if(cC<0&&tC>=0&&f.senzaDate)cC=tC;
+  if(cC<0&&tC>=0){const v=body.slice(0,200).map(r=>r[tC]).filter(txt).map(s=>s.trim().toLowerCase()),u=new Set(v);if(v.length>=4&&u.size<=Math.max(2,v.length/3)&&u.size<=40&&[...u].every(s=>s.length<=30))cC=tC}
   if(tC<0){const s=score(txt).map((x,i)=>[dC,aC,uC,eC,cC].includes(i)?0:x);tC=best(s)}
   return{head:[...Array(n).keys()].map(i=>head[i]||''),body,dC,tC,aC,uC,eC,cC}}
 function mesiPivot(rows,f){/* fogli "riassunto": una riga per categoria, una colonna per mese */
@@ -417,11 +421,15 @@ function analizza(f){const P=mesiPivot(f.rows,f);f.mov=[];f.illeg=[];f.tot=0;f.t
   f.tipo='righe';if(!f.c)f.c=colonne(f.rows,f);const c=f.c;let pos=0,neg=0;const tmp=[];
   c.body.forEach(r=>{const testo=String(r[c.tC]??'').replace(/\s+/g,' ').trim(),cat=c.cC>=0?String(r[c.cC]??'').trim():'';
     let v=c.aC>=0?pnum(r[c.aC]):(isFinite(pnum(r[c.eC]))?Math.abs(pnum(r[c.eC])):0)-(isFinite(pnum(r[c.uC]))?Math.abs(pnum(r[c.uC])):0);
-    if(NOCAT.test(testo)||NOCAT.test(cat)||(!pdateX(r[c.dC],f)&&NOCAT.test(String(r.find(x=>typeof x==='string'&&x.trim())||'')))){if(isFinite(v)&&v)f.totFile=(f.totFile||0)+v;return}
-    const d=pdateX(r[c.dC],f);if(!d||!isFinite(v)||!v){f.illeg.push(r.filter(x=>x!=='').map(x=>x instanceof Date?pdate(x):String(x)).join(' · ').slice(0,90));return}
+    if(NOCAT.test(testo)||NOCAT.test(cat)||(!f.senzaDate&&!pdateX(r[c.dC],f)&&NOCAT.test(String(r.find(x=>typeof x==='string'&&x.trim())||'')))){if(isFinite(v)&&v)f.totFile=(f.totFile||0)+v;return}
+    const d=(c.dC>=0?pdateX(r[c.dC],f):null)||(f.senzaDate&&f.mese>=0&&f.anno?f.anno+'-'+String(f.mese+1).padStart(2,'0')+'-01':null);if(!d||!isFinite(v)||!v){f.illeg.push(r.filter(x=>x!=='').map(x=>x instanceof Date?pdate(x):String(x)).join(' · ').slice(0,90));return}
     if(v>0)pos++;else neg++;tmp.push({d,v,t:testo||cat,cf:cat})});
   f.soloPos=c.aC>=0&&pos>neg;if(f.pos===undefined)f.pos=f.soloPos;
   f.mov=tmp.map(m=>{const e=ENTR.test(m.t+' '+m.cf);if(m.cf&&!/^(altre entrate|entrate)$/i.test(m.cf))return{...m,v:e?Math.abs(m.v):-Math.abs(m.v)};return f.pos?{...m,v:e?Math.abs(m.v):-m.v}:m})}
+const anno2=n=>{const m=String(n).replace(/\.[a-z]+$/i,'').match(/(?:^|\D)(\d{2})(?!\d)/);return m&&+m[1]>=15&&+m[1]<=45?2000+ +m[1]:0};
+function entrateMesi(f){f.tipo='entrate';f.mov=[];f.illeg=[];const y=f.anno;if(!y)return;
+  f.rows.forEach(r=>{const i=r.findIndex(c=>meseCella(String(c??'').trim())>=0);if(i<0)return;const m=meseCella(String(r[i]).trim()),v=r.slice(i+1).map(pnum).find(x=>isFinite(x)&&x);
+    if(v)f.mov.push({d:y+'-'+String(m+1).padStart(2,'0')+'-01',v:Math.abs(v),t:'Entrate di '+MESI[m].toLowerCase()+' '+y,cf:'Altre entrate'})})}
 const catDi=s=>{s=String(s||'').trim();if(!s)return'';const x=D.categorie.find(c=>c.n.toLowerCase()===s.toLowerCase());if(x)return x.n;if(/^stipend/i.test(s))return'Stipendio';return(s[0].toUpperCase()+s.slice(1)).slice(0,30)};
 const normC=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 function catVicina(s){/* abbina la categoria del file a una del sito solo se è praticamente la stessa (maiuscole, accenti, plurale) */
@@ -431,7 +439,7 @@ const catMap=s=>{const k=normC(s);if(ST.map&&ST.map[k]!==undefined)return ST.map
 function catFile(){const C={};ST.fogli.forEach(f=>{if(f.escluso)return;f.mov.forEach(m=>{if(!m.cf||m.v>=0||/^stipend/i.test(m.cf))return;const k=normC(m.cf);if(!k)return;(C[k]=C[k]||{n:m.cf.trim(),v:0,q:0}).v-=m.v;C[k].q++})});
   return Object.entries(C).map(([k,x])=>({k,...x})).sort((a,b)=>b.v-a.v)}
 function catCard(){const F=catFile();if(!F.length)return'';if(ST.solo===undefined)ST.solo=!D.mov.some(x=>x.v<0&&D.categorie.some(c=>c.n===x.c));
-  const opz=x=>{const cur=catMap(x.n),nuova=catDi(x.n);const L=[...new Set([nuova,...D.categorie.map(c=>c.n),'Da classificare'])];
+  const opz=x=>{const cur=catMap(x.n),nuova=catDi(x.n);const L=[...new Set([nuova,...D.categorie.map(c=>c.n),'Da classificare','Prelievo contanti','Trasferimento'])];
     return`<select data-smap="${esc(x.k)}" aria-label="Categoria nel sito per ${esc(x.n)}">${L.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}${n===nuova&&!D.categorie.some(c=>c.n===n)?' (nuova)':''}</option>`).join('')}</select>`};
   return`<div class="card" style="margin-top:26px"><h2>Le sue categorie</h2><p class="note">Ho trovato queste categorie nei file. A destra c’è dove finiscono nel sito: tengo i suoi nomi, e se una c’è già con lo stesso nome la uso. Puoi cambiarle.</p>
   <table>${F.map(x=>`<tr><td><b>${esc(x.n)}</b> <span class="foot">${x.q} spese · ${esc(eur(x.v))}</span></td><td class="r">${opz(x)}</td></tr>`).join('')}</table>
@@ -444,11 +452,22 @@ function riepilogo(){const tutti=[],viste=new Map(),esist=new Set(D.mov.map(x=>x
   return{tutti,dupFile,dupStesso,gia,nuove:[...nuove]}}
 async function leggiStorico(files){toast('Leggo i file…');await loadXLSX();for(const file of files){const buf=await file.arrayBuffer();let wb;
     try{wb=XLSX.read(buf,/\.(csv|txt)$/i.test(file.name)?{type:'array',raw:true}:{type:'array',cellDates:true})}catch(e){ST.fogli.push({nome:file.name,errore:'non riesco a leggerlo (prova a salvarlo come Excel o CSV)',mov:[],illeg:[]});continue}
+    const mensili=wb.SheetNames.filter(sn=>meseCella(sn)>=0).length>=3,a2=anno2(file.name);
     wb.SheetNames.forEach(sn=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});if(!rows.some(r=>r.some(c=>c!=='')))return;
-      const nm=wb.SheetNames.length>1?file.name+' › '+sn:file.name,f={nome:nm,rows,anno:annoDi(sn)||annoDi(file.name),mese:meseDi(sn)>=0?meseDi(sn):meseDi(file.name.replace(/\.[a-z]+$/i,''))};
+      const nm=wb.SheetNames.length>1?file.name+' › '+sn:file.name,f={nome:nm,rows,anno:annoDi(sn)||annoDi(file.name)||a2,mese:meseDi(sn)>=0?meseDi(sn):meseDi(file.name.replace(/\.[a-z]+$/i,''))};
+      if(mensili){/* un foglio per mese: importo i mesi; le entrate se c'è il foglio; gli altri sono riepiloghi */
+        if(meseCella(sn)>=0){f.senzaDate=true;analizza(f);if(!f.mov.length&&!f.illeg.length)return}
+        else if(/ingress|entrat/i.test(sn)){entrateMesi(f);if(!f.mov.length)return}
+        else{f.tipo='riep';f.mov=[];f.illeg=[];f.escluso=true;f.avviso='foglio di riepilogo: non lo importo, i totali li rifaccio io dai mesi'}
+        if(!f.anno&&f.tipo!=='riep')f.avviso='Non trovo l’anno nel nome del file: scrivilo nel nome (es. Spese2025) e ricaricalo.';ST.fogli.push(f);return}
       analizza(f);if(!f.mov.length&&!f.illeg.length)f.escluso=true;ST.fogli.push(f)})}
   view='storico';render()}
-function storicoHtml(){if(!ST.fogli.length)return`<div class="card" style="margin-top:26px;max-width:760px"><h2>Carica il tuo vecchio foglio spese</h2><p class="note">Puoi scegliere più file insieme (Excel, CSV, o un foglio Google scaricato come Excel). Vanno bene anche fogli semplici fatti a mano, con più anni o un foglio per mese: riconosco io le colonne e ti mostro i controlli prima di importare.</p><label class="btn" style="display:inline-flex;align-items:center">Scegli i file<input type="file" id="stfile" accept=".xlsx,.xls,.csv,.ods,.txt" multiple hidden></label></div>`;
+function storicoGia(){const L=D.mov.filter(x=>x.f==='storico');if(!L.length)return'';const ys=[...new Set(L.map(yr))].sort();
+  return`<div class="card" style="margin-top:26px;max-width:760px"><h2>Già importati dai file</h2><p class="note">Ci sono ${L.length} movimenti importati da file (anni ${esc(ys.join(', '))}). Se l’importazione era venuta male, cancellali e ricarica i file: tolgo solo quelli arrivati dai file, non quelli della banca o scritti a mano.</p><button class="btn ghost" id="stdel">Cancella i ${L.length} movimenti importati dai file</button></div>`}
+async function cancellaStorico(b){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Sicuro? Premi di nuovo per cancellare';return}
+  const L=D.mov.filter(x=>x.f==='storico').sort((a,c)=>c.i-a.i);b.disabled=true;let n=0,d=null;
+  try{for(const x of L){b.textContent=`Cancello… ${++n}/${L.length}`;d=await call('eliminaMovimento',x.i,x.d+'|'+x.v.toFixed(2))}}catch(e){}finally{if(d)setD(d);toast(`Cancellati ${n} movimenti`)}}
+function storicoHtml(){if(!ST.fogli.length)return storicoGia()+`<div class="card" style="margin-top:26px;max-width:760px"><h2>Carica il tuo vecchio foglio spese</h2><p class="note">Puoi scegliere più file insieme (Excel, CSV, o un foglio Google scaricato come Excel). Vanno bene anche fogli semplici fatti a mano, con più anni o un foglio per mese: riconosco io le colonne e ti mostro i controlli prima di importare.</p><label class="btn" style="display:inline-flex;align-items:center">Scegli i file<input type="file" id="stfile" accept=".xlsx,.xls,.csv,.ods,.txt" multiple hidden></label></div>`;
   const R=riepilogo(),L=R.tutti,sp=L.filter(m=>m.v<0),en=L.filter(m=>m.v>0);ST.R=R;
   const by={};sp.forEach(m=>{const y=m.d.slice(0,4),mo=+m.d.slice(5,7)-1;(by[y]=by[y]||Array(12).fill(0))[mo]-=m.v});
   const vals=Object.values(by).flat().filter(v=>v>0).sort((a,b)=>a-b),med=vals.length?vals[Math.floor(vals.length/2)]:0;
@@ -468,7 +487,7 @@ function storicoHtml(){if(!ST.fogli.length)return`<div class="card" style="margi
   <div class="card" style="margin-top:26px"><h2>File letti</h2>${ST.fogli.map((f,fi)=>{if(f.errore)return`<p><b>${esc(f.nome)}</b>: ${esc(f.errore)}</p>`;
     const s=f.mov.reduce((x,m)=>x+m.v,0),tot=f.totFile!=null&&f.tipo==='righe'?(Math.abs(Math.abs(f.totFile)-Math.abs(s))<0.02?' · il totale scritto nel file torna ✓':` · ⚠ il totale scritto nel file è ${esc(eur(Math.abs(f.totFile),2))}, io ne leggo ${esc(eur(Math.abs(s),2))}`):'';
     return`<div style="border-top:1px solid var(--line,#ddd);padding:12px 0"><label class="row"><input type="checkbox" data-sinc="${fi}" ${f.escluso?'':'checked'} style="min-height:auto;width:18px;height:18px"><b>${esc(f.nome)}</b></label>
-     <p class="note" style="margin:4px 0">${f.mov.length} movimenti${f.tipo==='mesi'?' (foglio riassuntivo: un totale per categoria e per mese, datato il primo del mese)':''}${tot}${f.avviso?' · '+esc(f.avviso):''}</p>
+     <p class="note" style="margin:4px 0">${f.mov.length} movimenti${f.tipo==='mesi'?' (foglio riassuntivo: un totale per categoria e per mese, datato il primo del mese)':''}${f.senzaDate?' (foglio del mese senza date: le metto al primo del mese)':''}${f.tipo==='entrate'?' entrate (una per mese, al primo del mese)':''}${tot}${f.avviso?' · '+esc(f.avviso):''}</p>
      ${f.tipo==='righe'&&!f.escluso?`<p class="foot" style="margin:2px 0">${[['Data',f.c.dC],['Descrizione',f.c.tC],['Importo',f.c.aC],['Uscite',f.c.uC],['Entrate',f.c.eC],['Categoria',f.c.cC]].filter(x=>x[1]>=0).map(([l,i])=>esc(l)+': «'+esc(f.c.head[i]||'colonna '+(i+1))+'»').join(' · ')}</p><details><summary class="foot">Colonne sbagliate? Correggile qui</summary><div class="row">${sel(fi,'dC',f.c.dC,'Data',f.c)}${sel(fi,'tC',f.c.tC,'Descrizione',f.c)}${sel(fi,'aC',f.c.aC,'Importo',f.c)}${sel(fi,'cC',f.c.cC,'Categoria',f.c)}${sel(fi,'uC',f.c.uC,'oppure Uscite',f.c)}${sel(fi,'eC',f.c.eC,'Entrate',f.c)}</div>
      ${f.c.aC>=0?`<label class="row foot"><input type="checkbox" data-spos="${fi}" ${f.pos?'checked':''} style="min-height:auto;width:18px;height:18px">Gli importi senza segno sono spese</label>`:''}</details>`:''}
      ${f.illeg.length&&!f.escluso?`<details><summary class="foot">${f.illeg.length} righe non lette</summary>${f.illeg.slice(0,20).map(x=>`<p class="foot" style="margin:2px 0">${esc(x)}</p>`).join('')}${f.illeg.length>20?'<p class="foot">…</p>':''}</details>`:''}</div>`}).join('')}
@@ -626,6 +645,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.dataset.papri){const [id,fid]=b.dataset.papri.split('|'),w=window.open('','_blank');try{const r=await call('apriDoc',id,fid);const bin=atob(r.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u],{type:r.mime}));if(w)w.location=url;else{const a=document.createElement('a');a.href=url;a.download=r.n;a.click()}}catch(e){if(w)w.close()}return}
   if(b.dataset.ptogli){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Togli?';return}const [id,fid]=b.dataset.ptogli.split('|');setD(await call('togliDoc',id,fid));return}
   if(b.id==='stimp'){importaStorico(b);return}
+  if(b.id==='stdel'){await cancellaStorico(b);return}
   if(b.id==='stno'){ST={fogli:[]};view=D.sezioni.spese===false?'impostazioni':'spese';render();return}
   if(b.id==='wbadd'){wbAdd();return}
   if('wbdel' in b.dataset){WB.splice(+b.dataset.wbdel,1);wbDraw();return}
