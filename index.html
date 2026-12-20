@@ -219,7 +219,7 @@ ${proiezHtml()}${pilHtml()}${editor(['casa','altro'],'Casa e altro')}`},
   draw(){const items=[];conti().forEach(c=>{if(c.n==='Trade Republic'&&D.sezioni.investimenti!==false&&D.pos.length){D.pos.filter(p=>!/private/i.test(p.n)).forEach(p=>items.push({n:p.n,v:p.v,s:'investimenti'}))}else items.push({n:c.n,v:c.v,s:c.s})});
    treemap($('tm'),items,x=>COL[x.s]||COL.altro);proiezDraw();chart($('ch'),[{pts:ranged(serie(campo)),c:campo==='spese'?'var(--cor)':campo==='entrate'?'#2e9e6b':'#e0a800'}],{empty:'Nessun dato per questo campo.'})}},
 conti:{t:'LIQUIDITÀ',sez:['liquidita'],v(){return D.conti.filter(c=>this.sez.includes(c.s)).reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Aggiorna i saldi a fine mese: bastano pochi secondi.</span>',
-  html(){return contHtml()+fondoHtml()+editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
+  html(){return fondoHtml()+editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
   draw(){lines(this.sez)}},
 investimenti:{t:'INVESTIMENTI',v:()=>D.conti.filter(c=>c.s==='investimenti').reduce((s,c)=>s+c.v,0),
   chg(){if(!D.pos.length)return'';const d=trVal()-trInv();return `<span class="${cls(d)}">${esc(sgn(d))} (${esc(pct(d/trInv()*100))}) su ${esc(eur(trInv()))} investiti</span>`},
@@ -240,7 +240,7 @@ spese:{t:'SPESE',v(){return -D.mov.filter(x=>uscite(x)&&yr(x)===anno&&(mese<0||m
    const mx=Math.max(...cats.map(c=>Math.max(c.v,c.b)),1);
    const mens=MESI.map((m,i)=>{const X=D.mov.filter(x=>yr(x)===anno&&mo(x)===i);return{m,e:X.filter(entr).reduce((s,x)=>s+x.v,0),u:-X.filter(uscite).reduce((s,x)=>s+x.v,0)}}),mm=Math.max(...mens.map(x=>Math.max(x.e,x.u)),1);
    const opts=catOpts();
-   return `<div class="row" style="margin:22px 0 8px">${seg('yy',anni.map(a=>[a,a]),anno)}${seg('mm',[[-1,'Anno'],...MESI.map((m,i)=>[i,m])],mese)}</div><div class="row" style="margin:0 0 8px">${seg('cf',[['','Nessun confronto'],['y',mese<0?'vs anno prima':'vs stesso mese anno prima'],['p',mese<0?'':'vs mese prima']].filter(x=>x[1]),cmp)}</div>
+   return contHtml()+`<div class="row" style="margin:22px 0 8px">${seg('yy',anni.map(a=>[a,a]),anno)}${seg('mm',[[-1,'Anno'],...MESI.map((m,i)=>[i,m])],mese)}</div><div class="row" style="margin:0 0 8px">${seg('cf',[['','Nessun confronto'],['y',mese<0?'vs anno prima':'vs stesso mese anno prima'],['p',mese<0?'':'vs mese prima']].filter(x=>x[1]),cmp)}</div>
    ${banner()}
    <div class="grid" style="margin-top:18px"><div class="card"><h2>Per categoria</h2><p class="note">${mese<0?'Speso nell’anno rispetto al tuo tetto annuale.':'Speso nel mese rispetto a un dodicesimo del tetto annuale.'}</p><div class="bars">
    ${cats.map(c=>`<div class="bar"><div class="l"><span>${esc(c.n)}</span><b>${esc(eur(c.v))}${c.b?` <span class="foot">/ ${esc(eur(c.b))}</span>`:''}${C?` <span class="foot">· prima ${esc(eur(byo[c.n]||0))}</span> ${dlt(c.v,byo[c.n]||0)}`:''}</b></div><div class="t"><i class="${c.b&&c.v>c.b?'over':''}" style="width:${Math.min(100,c.v/(c.b||mx)*100)}%"></i></div></div>`).join('')||'<p class="note">Nessuna spesa in questo periodo.</p>'}</div></div>
@@ -545,7 +545,7 @@ function contantiCalc_(mov, s) {
   return { v: Math.round((Number(s.v) + p - sp) * 100) / 100, prel: p, spese: sp, dal: s.d, base: Number(s.v), p0, sp0 };
 }
 
-function contHtml(){if(D.sezioni.conti===false)return'';const dt=x=>x.slice(8)+'/'+x.slice(5,7);
+function contHtml(){if(D.sezioni.spese===false)return'';const dt=x=>x.slice(8)+'/'+x.slice(5,7);
   if(!D.contanti)return`<div class="card" style="margin-top:26px"><h2>Contanti</h2><p class="note">I prelievi al bancomat non sono spese: finiscono nel portafoglio. Le spese che segni tu e che la banca non vede sono quelle pagate in contanti, e lo svuotano. Per partire dimmi quanti contanti hai adesso.</p>
    <form id="cform" class="row"><input id="cval" inputmode="decimal" placeholder="es. 50" style="max-width:160px" required><button class="btn">Parti da qui</button></form></div>`;
   const r=contantiCalc_(D.mov,D.contanti),fm=(()=>{const d=new Date().getDate();return d>=25||d<=3})();
