@@ -290,11 +290,12 @@ storico:{t:'IL TUO STORICO SPESE',v:()=>{const R=ST.fogli.length?riepilogo():nul
 impostazioni:{t:'IMPOSTAZIONI',v:()=>tot(),chg:()=>'<span>Scegli cosa tracciare, le tue categorie e i conti.</span>',
   html(){const S=D.sezioni;return `<div class="grid" style="margin-top:26px"><div class="card"><h2>Cosa vuoi tracciare</h2><p class="note">Le sezioni spente spariscono dal menu e dal totale.</p>
    <div class="bars" id="sz">${[['conti','Liquidità'],['investimenti','Investimenti'],['previdenza','Previdenza'],['prestiti','Prestiti'],['spese','Spese']].map(([k,l])=>`<label class="row"><input type="checkbox" data-s="${k}" ${sOn(S,k)?'checked':''} style="min-height:auto;width:20px;height:20px">${esc(l)}</label>`).join('')}</div>
-   <h2 style="margin-top:24px">Il tuo nome</h2><input id="nome" value="${esc(D.nome||'')}" placeholder="Nome"></div>
+   <h2 style="margin-top:24px">Il tuo nome</h2><input id="nome" value="${esc(D.nome||'')}" placeholder="Nome">
+   <h2 style="margin-top:24px">Nome e cognome come in banca</h2><p class="note">Serve a riconoscere i bonifici fra i tuoi conti, che non sono spese.</p><input id="titolare" value="${esc(D.titolare||'')}" placeholder="Es. Mario Rossi" aria-label="Nome e cognome come in banca"></div>
    <div class="card"><h2>Categorie di spesa</h2><p class="note">Tetto massimo annuale (0 = nessun tetto).</p><table id="cats">${D.categorie.map(c=>catRow(c.n,c.b)).join('')}</table>
    <button class="btn ghost sm" id="addcat" style="margin-top:12px">+ Categoria</button></div></div>
    <div class="row"><button class="btn" id="saveset">Salva impostazioni</button><button class="btn ghost" data-v="benvenuto">Rifai le domande iniziali</button>${D.sezioni.spese!==false?'<button class="btn ghost" data-v="storico">Carica un vecchio foglio spese</button>':''}</div>
-   ${comeHtml()}
+   ${comeHtml()}${sOn(S,'investimenti')?trpcHtml():''}
    <div class="card" style="margin-top:26px"><h2>Banca</h2><p class="note">Collegamento in sola lettura: ogni mattina leggo i movimenti e il saldo. Le spese che hai già messo tu (comando rapido, a mano) non vengono duplicate.</p><div id="banca"><p class="note">Controllo il collegamento…</p></div></div>`},
   draw(){call('bancaStato').then(b=>{const el=$('banca');if(!el)return;
     if(!b.configurata){el.innerHTML='<p class="note">Manca la chiave di Enable Banking: segui i passaggi che ti ho scritto in chat.</p>';return}
@@ -303,17 +304,34 @@ impostazioni:{t:'IMPOSTAZIONI',v:()=>tot(),chg:()=>'<span>Scegli cosa tracciare,
     el.innerHTML=(L.length?L.map(x=>`<p style="margin-bottom:2px"><b>${esc(NM[x.banca]||x.banca)}</b> collegata · ${esc(x.conti.join(', '))}${x.scade?` · da riconfermare entro il ${dt(x.scade)}`:''}</p><p class="note" style="margin-top:0">Ultima lettura: ${esc(/ 429:/.test(x.esito||'')?'limite giornaliero della banca raggiunto, riprovo domattina alle 7':(x.esito||'mai'))}</p>`).join(''):'<p class="note">Nessuna banca collegata.</p>')+
     `<div class="row">${disp.map(n=>{const fatto=L.some(x=>x.banca===n||(b.etichette||{})[x.banca]===n||x.conti.includes(n));return`<button class="btn${fatto?' ghost':''}" data-bcollega="${esc(n)}">${fatto?'Ricollega':'Collega'} ${esc(NM[n]||n)}</button>`}).join('')}${L.length?'<button class="btn ghost" data-bagg>Aggiorna ora</button>':''}</div>${L.length?'<p class="note">Le banche permettono solo circa 4 letture al giorno: la lettura automatica delle 7 basta, usa "Aggiorna ora" solo se serve.</p>':''}`}).catch(()=>{})}}
 };
+function trpcHtml(){const ok=D.trUpd&&!String(D.trStato||'').startsWith('ERRORE');
+  return `<div class="card" style="margin-top:26px"><h2>Trade Republic dal computer</h2><p class="note">${ok?`Già attivo: ultimo aggiornamento il ${esc(D.trUpd.slice(8,10)+'/'+D.trUpd.slice(5,7)+' alle '+D.trUpd.slice(11,16))}. `:''}Per avere i titoli aggiornati da soli ogni 5 minuti: scarica il programma sul computer Windows dove vuoi tenerlo, fai doppio clic e segui le scritte (un paio di minuti). Alla fine chiede numero e PIN di Trade Republic, che restano solo su quel computer, e la conferma nell’app sul telefono. Si aggiorna quando il computer è acceso.</p>
+  <div class="row"><button class="btn${ok?' ghost':''}" id="trpc">${ok?'Scarica di nuovo il programma':'Scarica il programma per Windows'}</button></div><p class="note">Se Windows dice «Windows ha protetto il PC»: premi «Ulteriori informazioni» e poi «Esegui comunque». Il file contiene la chiave del tuo sito: non mandarlo ad altri.</p></div>`}
+async function scaricaTR(b){const t0=b.textContent;b.disabled=true;b.textContent='Preparo il programma…';
+  try{const r=await call('tokenPc'),token=r&&r.token;if(!token){toast('Manca la chiave del computer: chiedi a Leo');return}
+    const F=['installa.ps1','daily.py','keepalive.py','tr_session.py','accedi.bat'];
+    const tx=await Promise.all(F.map(f=>fetch('pc/'+f,{cache:'no-store'}).then(x=>{if(!x.ok)throw new Error(f);return x.arrayBuffer()})));
+    const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s).replace(/.{1,76}/g,'$&\n').trim()};
+    const L=['@echo off','title Installa Patrimonio - Trade Republic','echo.','echo  Installo la lettura automatica di Trade Republic (solo lettura).','echo  Ci vogliono un paio di minuti: non chiudere questa finestra.',
+      'set "PAT_URL='+API+'"','set "PAT_TOKEN='+token+'"','set "PAT_SELF=%~f0"',
+      'powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:PAT_SELF);$a=$t.IndexOf(\'::PS-\'+\'INIZIO\')+11;$b=$t.IndexOf(\'::PS-\'+\'FINE\');iex $t.Substring($a,$b-$a)"',
+      "if errorlevel 1 (echo. & echo  Qualcosa non e' andato: fai una foto al messaggio rosso qui sopra e mandala a Leo.)",'pause','exit /b','::PS-INIZIO',new TextDecoder().decode(tx[0]).trim(),'::PS-FINE'];
+    F.slice(1).forEach((f,i)=>L.push('::FILE '+f,b64(tx[i+1]),'::FINE'));
+    const txt=L.join('\n').replace(/\r?\n/g,'\r\n')+'\r\n';
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/octet-stream'}));a.download='Installa Patrimonio TR.bat';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+    toast('Scaricato: apri «Installa Patrimonio TR» dai Download con doppio clic')}
+  catch(e){if(e.message!=='sessione')toast('Non riesco a preparare il programma, riprova')}finally{b.disabled=false;b.textContent=t0}}
 let WB=[];
 const BANCHE_IT=['Intesa Sanpaolo','UniCredit','Banco BPM','BPER Banca','Monte dei Paschi di Siena','Crédit Agricole Italia','FinecoBank','Poste Italiane BancoPosta','Banca Mediolanum','ING','BNL','Banca Sella','Credem','Banca Popolare di Sondrio','Deutsche Bank','Banca Generali','CheBanca!','Widiba','Isybank','Hype','N26','Revolut','PayPal','Illimity','Banca Ifis','Webank','Allianz Bank','Banca di Credito Cooperativo (BCC)','Cassa Centrale Banca','Iccrea','Sparkasse','Volksbank','Buddybank'];
 function wbAdd(){const i=$('wbanca');const n=i.value.trim();if(!n)return;if(!WB.some(x=>x.toLowerCase()===n.toLowerCase())&&!SERVIZI.some(x=>x.a==='banca'&&(x.n.toLowerCase()===n.toLowerCase()||x.conto.toLowerCase()===n.toLowerCase())))WB.push(n.slice(0,60));else{const x=SERVIZI.findIndex(x=>x.n.toLowerCase()===n.toLowerCase()||x.conto.toLowerCase()===n.toLowerCase());const c=document.querySelector(`[data-wc="${x}"]`);if(c)c.checked=true}i.value='';wbDraw()}
 function wbDraw(){const el=$('wbch');if(el)el.innerHTML=WB.map((n,i)=>`<span class="pill" style="display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:4px 6px 4px 12px">${esc(n)} <button type="button" class="x" data-wbdel="${i}" aria-label="Togli ${esc(n)}">✕</button></span>`).join('')}
 const SEZ_W=[['conti','Conti e liquidità','Conto corrente, carte, contanti.'],['investimenti','Investimenti','ETF, azioni, fondi.'],['previdenza','Previdenza','Fondo pensione, TFR.'],['prestiti','Prestiti e finanziamenti','Auto, casa, personali: quanto resta da pagare, con i documenti.'],['spese','Spese','Dove vanno i soldi ogni mese, per categoria.']];
-const COME={banca:'automatico dalla banca',pc:'automatico dal PC di Leo, altrimenti a mano',casa:'automatico, si prepara una volta',mano:'a mano, una volta al mese'};
+const COME={banca:'automatico dalla banca',pc:'automatico dal computer, con il programma da installare',casa:'automatico, si prepara una volta',mano:'a mano, una volta al mese'};
 const SERVIZI=[{n:'Banco BPM',conto:'BPM',s:'liquidita',a:'banca'},{n:'Fineco',conto:'Fineco',s:'liquidita',a:'banca'},{n:'Revolut',conto:'Revolut',s:'liquidita',a:'banca'},{n:'PayPal',conto:'PayPal',s:'liquidita',a:'banca'},
   {n:'Satispay',conto:'Satispay',s:'liquidita',a:'mano'},{n:'Contanti',conto:'Contanti',s:'liquidita',a:'mano'},{n:'Trade Republic',conto:'Trade Republic',s:'investimenti',a:'pc'},
   {n:'Fondo pensione',conto:'Fondo pensione',s:'previdenza',a:'mano'},{n:'TFR in azienda',conto:'TFR',s:'previdenza',a:'mano'},{n:'Casa di proprietà',conto:'Quota casa pagata',s:'casa',a:'casa'}];
 function comeHtml(){const L=D.conti.filter(c=>on(c.s));if(!L.length)return'';const tipo=n=>{const x=SERVIZI.find(y=>y.conto===n);if(!x&&(D.banche||[]).includes(n))return'banca';return x?x.a:/^(Liquidità TR|Private Equity TR)$/.test(n)?'pc':'mano'};
-  const testo={banca:'Collega la banca qui sotto in «Banca»: poi ogni mattina leggo saldo e movimenti.',pc:'Si aggiorna da solo ogni 5 minuti se è installato sul PC; altrimenti scrivi il saldo a mano.',casa:'La quota pagata della casa si calcola da sola dal mutuo: dimmelo in chat e la preparo.',mano:'Scrivi il saldo a fine mese nella sua pagina (bastano pochi secondi).'};
+  const testo={banca:'Collega la banca qui sotto in «Banca»: poi ogni mattina leggo saldo e movimenti.',pc:'Si aggiorna da solo ogni 5 minuti dal computer dove è installato il programma (vedi «Trade Republic dal computer»).',casa:'La quota pagata della casa si calcola da sola dal mutuo: dimmelo in chat e la preparo.',mano:'Scrivi il saldo a fine mese nella sua pagina (bastano pochi secondi).'};
   return `<div class="card" style="margin-top:26px"><h2>Come si aggiornano i tuoi conti</h2><table>${L.map(c=>`<tr><td><b>${esc(c.n)}</b></td><td class="note">${esc(c.s==='prestiti'?'Si calcola da solo dal piano del prestito (pagina Prestiti).':testo[tipo(c.n)])}</td></tr>`).join('')}</table></div>`}
 const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate','Trasferimento','Prelievo contanti','Contanti non segnati','Carta Amex'];
 const selCat=c=>`<select data-cat aria-label="Categoria">${[...new Set([c,...catOpts()])].map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
@@ -582,8 +600,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if('catb' in b.dataset){const td=b.closest('td');td.innerHTML=selCat(b.textContent);const s=td.querySelector('select');s.focus();try{s.showPicker()}catch(_){}return}
   if(b.id==='addcat'){$('cats').insertAdjacentHTML('beforeend',catRow('',0));return}
   if('delcat' in b.dataset){b.closest('tr').remove();return}
+  if(b.id==='trpc'){await scaricaTR(b);return}
   if(b.id==='saveset'){const sez={};document.querySelectorAll('[data-s]').forEach(c=>sez[c.dataset.s]=c.checked);const cat=[...document.querySelectorAll('#cats tr')].map(r=>({n:r.querySelector('[data-cn]').value.trim(),b:pnum(r.querySelector('[data-cb]').value)||0})).filter(c=>c.n);
-    setD(await call('salvaImpostazioni',{sezioni:sez,categorie:cat,nome:$('nome').value.trim()}));toast('Impostazioni salvate');return}
+    setD(await call('salvaImpostazioni',{sezioni:sez,categorie:cat,nome:$('nome').value.trim(),titolare:$('titolare').value.trim()}));toast('Impostazioni salvate');return}
   if(b.dataset.pmod){PED={...(D.prestiti||[]).find(x=>x.id===b.dataset.pmod)};PPDF=null;render();$('pform').scrollIntoView({behavior:'smooth'});return}
   if(b.id==='pann'){PED=null;PPDF=null;render();return}
   if(b.dataset.pdel){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Elimina davvero?';return}setD(await call('eliminaPrestito',b.dataset.pdel));toast('Prestito eliminato');return}
