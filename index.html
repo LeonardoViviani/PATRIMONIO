@@ -281,7 +281,7 @@ benvenuto:{t:'BENVENUTO',v:()=>tot(),chg:()=>'<span>Poche domande per preparare 
      for(const [n,z] of nuovi)if(!d.conti.some(c=>c.n===n))d=await call('aggiungiConto',n,z);
      const files=sez.spese&&(f.querySelector('[name=wsf]:checked')||{}).value==='si'?[...$('wfile').files]:[];
      ls('wiz','1');view='impostazioni';setD(d);if(files.length){ST={fogli:[]};await leggiStorico(files)}else toast('Fatto! Qui sotto vedi come si aggiorna ogni conto.')}catch(err){b.disabled=false;b.textContent='Inizia'}}}},
-prestiti:{t:'PRESTITI',v:()=>(D.prestiti||[]).reduce((s,p)=>s+residuoPr(p,today()).residuo,0),chg(){const L=D.prestiti||[],oggi=today(),r=L.filter(p=>residuoPr(p,oggi).residuo>0).reduce((s,p)=>s+pianoPr(p).rata,0);return L.length?`<span>Ancora da restituire. In tutto paghi ${esc(eur(r,2))} di rate al mese; il debito è già tolto dal patrimonio.</span>`:'<span>Aggiungi i tuoi prestiti: calcolo io rata, debito residuo e interessi.</span>'},
+prestiti:{t:'PRESTITI',v:()=>(D.prestiti||[]).reduce((s,p)=>s+residuoPr(p,today()).residuo,0),chg(){const L=D.prestiti||[],oggi=today(),r=L.filter(p=>residuoPr(p,oggi).residuo>0).reduce((s,p)=>s+pianoPr(p).rata,0);return L.length?`<span>Ancora da restituire. In tutto paghi ${esc(eur(r,2))} di rate al mese; ${L.some(p=>p.fuori)?'i prestiti segnati «non togliere» restano fuori dal patrimonio':'il debito è già tolto dal patrimonio'}.</span>`:'<span>Aggiungi i tuoi prestiti: calcolo io rata, debito residuo e interessi.</span>'},
   html:()=>prestHtml(),draw(){const f=$('pform');if(!f)return;f.oninput=prestPrev;prestPrev();
    f.onsubmit=async e=>{e.preventDefault();const o=prestForm(),b=f.querySelector('button.btn:not(.ghost)');if(!(o.imp||o.resVal)){toast('Scrivi l’importo prestato o il debito residuo');return}b.disabled=true;b.textContent='Salvo…';
     try{const d=await call('salvaPrestito',o);const pdf=PPDF;PED=null;PPDF=null;setD(d);if(pdf){const p=(d.prestiti||[]).find(x=>x.n===o.n);if(p)await allega(p.id,pdf)}toast('Prestito salvato')}catch(err){b.disabled=false;b.textContent='Riprova'}}}},
@@ -477,7 +477,8 @@ function prestHtml(){const L=D.prestiti||[],oggi=today();
     return `<div class="card" style="margin-top:26px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(p.n)}</h2><div class="row"><button class="btn ghost sm" data-pmod="${esc(p.id)}">Modifica</button><button class="btn ghost sm" data-pdel="${esc(p.id)}">Elimina</button></div></div>
      <div class="kpis"><div><span>Da restituire</span><b>${esc(eur(R.residuo,2))}</b><span>${esc(pag.toLocaleString('it-IT',{maximumFractionDigits:0}))}% già pagato</span></div><div><span>Rata</span><b>${esc(eur(P.rata,2))}</b><span>${pross?'prossima il '+esc(pross.d.slice(8)+'/'+pross.d.slice(5,7)+'/'+pross.d.slice(0,4)):'finito'}</span></div><div><span>Rate pagate</span><b>${R.pagate} di ${R.totali}</b><span>ultima ${esc(R.fine?MESI[+R.fine.slice(5,7)-1].toLowerCase()+' '+R.fine.slice(0,4):'—')}</span></div><div><span>Interessi</span><b>${esc(eur(intRes))}</b><span>ancora da pagare, su ${esc(eur(intTot))} in tutto</span></div></div>
      <div class="stack" style="margin:6px 0 14px"><i style="width:${pag}%;background:var(--up)" title="Pagato"></i><i style="width:${100-pag}%;background:var(--grey)" title="Da restituire"></i></div>
-     ${p.note?`<p class="note">${esc(p.note)}</p>`:''}
+     ${R.residuo>0?chiusHtml(p,P,R,oggi):''}
+     ${p.fuori?'<p class="note">Questo prestito non viene tolto dal patrimonio (scelta tua).</p>':''}${p.note?`<p class="note">${esc(p.note)}</p>`:''}
      <p class="foot" style="margin:8px 0 4px">Documenti</p>${(p.doc||[]).map(d=>`<div class="row" style="gap:8px"><button class="btn ghost sm" data-papri="${esc(p.id)}|${esc(d.id)}">📄 ${esc(d.n)}</button><span class="foot">${esc(d.d.slice(8)+'/'+d.d.slice(5,7)+'/'+d.d.slice(0,4))}</span><button class="x" data-ptogli="${esc(p.id)}|${esc(d.id)}" aria-label="Togli ${esc(d.n)}">✕</button></div>`).join('')||'<p class="note" style="margin:0">Nessun documento.</p>'}
      <label class="btn ghost sm" style="display:inline-flex;align-items:center;margin-top:8px">+ Allega documento<input type="file" data-pdoc="${esc(p.id)}" accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xlsx" hidden></label>
      <details style="margin-top:14px"><summary class="foot">Piano mese per mese</summary><div style="overflow-x:auto;max-height:420px"><table><tr><th>Data</th><th class="r">Rata</th><th class="r">Interessi</th><th class="r">Capitale</th><th class="r">Resta</th></tr>${P.rate.map(x=>`<tr${x.d<=oggi?' class="note"':''}><td>${esc(x.d.slice(8)+'/'+x.d.slice(5,7)+'/'+x.d.slice(0,4))}</td><td class="r">${esc(eur(x.r,2))}</td><td class="r">${esc(eur(x.int,2))}</td><td class="r">${esc(eur(x.cap,2))}</td><td class="r">${esc(eur(x.res,2))}</td></tr>`).join('')}</table></div></details></div>`};
@@ -493,11 +494,28 @@ function prestHtml(){const L=D.prestiti||[],oggi=today();
    <label class="row">Data della prima rata <input name="inizio" type="date" value="${v('inizio')}" required></label>
    <label class="row">Rata (€, se la sai) <input name="rata" inputmode="decimal" value="${v('rata')}" placeholder="la calcolo io"></label>
    <label class="row">Debito residuo oggi (€, se lo sai) <input name="resVal" inputmode="decimal" value="${v('resVal')}" placeholder="facoltativo"></label>
-   <label class="row">Note <input name="note" value="${v('note')}" maxlength="300" placeholder="es. banca, numero pratica"></label></div>
+   <label class="row">Penale per chiuderlo prima (%) <input name="penale" inputmode="decimal" value="${v('penale')}" placeholder="mutuo prima casa 0; prestiti di solito 0,5–1"></label>
+   <label class="row">Note <input name="note" value="${v('note')}" maxlength="300" placeholder="es. banca, numero pratica"></label>
+   <label class="row"><input type="checkbox" name="fuori" ${e.fuori?'checked':''} style="min-height:auto;width:20px;height:20px">Non togliere dal patrimonio (es. il mutuo, se la casa la conti già come quota pagata)</label></div>
    <p class="note" id="pprev"></p>
    <div class="row" style="margin-top:12px"><button class="btn">${e.id?'Salva modifiche':'Aggiungi'}</button>${e.id?'<button type="button" class="btn ghost" id="pann">Annulla</button>':''}</div></form>`}
-function prestForm(){const f=$('pform');if(!f)return null;const g=k=>f.elements[k].value.trim(),n=k=>{const x=pnum(g(k));return isFinite(x)?x:0};
-  return{id:PED&&PED.id||'',n:g('n'),imp:n('imp'),tan:n('tan'),mesi:Math.round(n('mesi')),inizio:g('inizio'),rata:n('rata'),resVal:n('resVal'),resData:n('resVal')?(PED&&PED.resVal===n('resVal')&&PED.resData?PED.resData:today()):'',note:g('note')}}
+let PEXT={};const pnumIT=x=>pnum(String(x||'').trim().replace(/\.(?=\d{3}(?!\d))/g,''));
+function chiusHtml(p,P,R,oggi){const i=(Number(p.tan)||0)/1200,fut=P.rate.filter(x=>x.d>oggi),intRes=fut.reduce((s,x)=>s+x.int,0),pen=R.residuo*(Number(p.penale)||0)/100,mesi=fut.length;
+  const X=Math.min(PEXT[p.id]||0,R.residuo);let parz='';
+  if(X>0){const r2=R.residuo-X,pX=X*(Number(p.penale)||0)/100;
+    let m=0,ia=0,res=r2;while(res>0.005&&m<1200){const it=res*i;ia+=it;res-=Math.min(res,P.rata-it);m++;if(P.rata<=it)break}
+    const rataB=r2<=0?0:i?r2*i/(1-Math.pow(1+i,-mesi)):r2/mesi,ib=Math.max(0,rataB*mesi-r2);
+    parz=r2<=0?`<p>Con ${esc(eur(X,2))} lo chiudi del tutto.</p>`:`<table><tr><th></th><th class="r">Rata</th><th class="r">Rate che mancano</th><th class="r">Interessi che paghi ancora</th><th class="r">Risparmi</th></tr>
+     <tr><td>Oggi, senza versare</td><td class="r">${esc(eur(P.rata,2))}</td><td class="r">${mesi}</td><td class="r">${esc(eur(intRes))}</td><td class="r">—</td></tr>
+     <tr><td><b>Stessa rata, finisci prima</b></td><td class="r">${esc(eur(P.rata,2))}</td><td class="r">${m} (${mesi-m} in meno)</td><td class="r">${esc(eur(ia))}</td><td class="r pos">${esc(eur(intRes-ia-pX))}</td></tr>
+     <tr><td><b>Stessa durata, rata più bassa</b></td><td class="r">${esc(eur(rataB,2))}</td><td class="r">${mesi}</td><td class="r">${esc(eur(ib))}</td><td class="r pos">${esc(eur(intRes-ib-pX))}</td></tr></table>${pX?`<p class="foot">Risparmi già al netto della penale (${esc(eur(pX,2))}).</p>`:''}`}
+  return`<details style="margin-top:12px" ${PEXT[p.id]?'open':''}><summary><b>Se lo chiudessi oggi</b></summary>
+   <div class="kpis"><div><span>Paghi per chiuderlo</span><b>${esc(eur(R.residuo+pen,2))}</b><span>debito residuo${pen?' + penale '+esc(eur(pen,2)):''}</span></div><div><span>Interessi che non paghi più</span><b class="pos">${esc(eur(Math.max(0,intRes-pen)))}</b><span>${pen?'già tolta la penale':'su '+mesi+' rate che mancano'}</span></div><div><span>Se lo tieni fino alla fine</span><b>${esc(eur(P.rata*mesi,2))}</b><span>${mesi} rate da ${esc(eur(P.rata,2))}</span></div></div>
+   ${p.penale===undefined||p.penale===''?'<p class="foot">Penale non indicata: per i mutui della prima casa è zero, per i prestiti al consumo al massimo l’1%. Scrivila in Modifica se il contratto la prevede.</p>':''}
+   <p style="margin:12px 0 6px"><b>E se versassi solo una parte?</b></p><div class="row"><input class="num" data-pext="${esc(p.id)}" inputmode="decimal" placeholder="es. 10.000" value="${X?esc(String(X)):''}" style="max-width:180px"><span class="foot">€ da versare oggi</span></div>${parz}
+   <p class="foot">Stima: chiedi sempre alla banca il conteggio ufficiale di estinzione. Non sono un consulente finanziario abilitato.</p></details>`}
+function prestForm(){const f=$('pform');if(!f)return null;const g=k=>f.elements[k].value.trim(),n=k=>{const x=pnumIT(g(k));return isFinite(x)?x:0};
+  return{id:PED&&PED.id||'',n:g('n'),imp:n('imp'),tan:n('tan'),mesi:Math.round(n('mesi')),inizio:g('inizio'),rata:n('rata'),resVal:n('resVal'),resData:n('resVal')?(PED&&PED.resVal===n('resVal')&&PED.resData?PED.resData:today()):'',note:g('note'),penale:n('penale'),fuori:f.elements.fuori.checked}}
 function prestPrev(){const o=prestForm(),el=$('pprev');if(!o||!el)return;if(!(o.imp||o.resVal)||!o.mesi||!o.inizio){el.textContent='';return}
   const R=residuoPr(o,today());el.textContent=`Rata ${eur(R.rata,2)} · resta da restituire ${eur(R.residuo,2)} · ultima rata ${R.fine?R.fine.slice(8)+'/'+R.fine.slice(5,7)+'/'+R.fine.slice(0,4):'—'}`}
 async function leggiPdfPrestito(file){toast('Leggo il PDF…');try{await loadPdf();const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let t='';
@@ -509,6 +527,7 @@ async function leggiPdfPrestito(file){toast('Leggo il PDF…');try{await loadPdf
     const tan=A([/(?:T\.?\s?A\.?\s?N\.?|tasso annuo nominale)[^0-9]{0,60}(\d{1,2}[,.]\d{1,4})\s*%/i]);
     const nr=A([/(?:numero (?:delle |di |totale (?:delle |di )?)?rate|n\.?\s*(?:di\s*)?rate|rate mensili)[^0-9]{0,30}(\d{1,3})(?!\d)/i,/durata[^0-9]{0,30}(\d{1,3})\s*mesi/i]),anni=nr?null:t.match(/durata[^0-9]{0,30}(\d{1,2})\s*anni/i);
     const rata=A([/(?:importo (?:della |di ciascuna |delle )?rat[ae](?: mensil[ei])?|rata mensile|rata costante)[^0-9€]{0,40}(?:€|eur(?:o)?)?\s*([\d.]{1,9},\d{2})/i]);
+    const pen=A([/estinzione anticipata[^%]{0,220}?(\d{1,2}(?:[,.]\d{1,2})?)\s*%/i]);if(pen&&f&&!f.elements.penale.value&&+pen[1].replace(',','.')<=5)f.elements.penale.value=pen[1];
     const pr=A([/(?:prima rata|decorrenza (?:del )?(?:piano|ammortamento)|scadenza (?:della )?prima rata)[^0-9]{0,50}(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/i]);
     set('imp',imp?num(imp[1]):'');set('tan',tan?tan[1].replace(',','.'):'');set('mesi',nr?+nr[1]:anni?+anni[1]*12:'');set('rata',rata?num(rata[1]):'');if(pr&&f&&!f.elements.inizio.value)f.elements.inizio.value=pdate(pr[1])||'';
     const trovati=[imp,tan,nr||anni,rata,pr].filter(Boolean).length;prestPrev();toast(trovati?`Ho trovato ${trovati} dati su 5: controllali e completa il resto`:'Non trovo i numeri nel PDF: scrivili a mano (il PDF lo allego comunque)')}catch(e){toast('Non riesco a leggere il PDF')}}
@@ -583,6 +602,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='file'&&t.files[0]){readFile(t.files[0]);return}
   if('s' in t.dataset&&t.type==='checkbox'){const sez={...D.sezioni};document.querySelectorAll('[data-s]').forEach(c=>sez[c.dataset.s]=c.checked);setD(await call('salvaImpostazioni',{sezioni:sez}));toast(t.checked?'Sezione attivata':'Sezione nascosta');return}
   if(t.id==='ppdf'&&t.files[0]){PPDF=t.files[0];$('ppdfn').textContent=PPDF.name;leggiPdfPrestito(PPDF);return}
+  if(t.dataset.pext){PEXT[t.dataset.pext]=Math.max(0,pnumIT(t.value)||0);render();return}
   if(t.dataset.pdoc&&t.files[0]){allega(t.dataset.pdoc,t.files[0]).catch(()=>{});return}
   if(t.id==='stfile'&&t.files.length){leggiStorico([...t.files]);return}
   if('scol' in t.dataset){const [fi,k]=t.dataset.scol.split(':'),f=ST.fogli[+fi];f.c[k]=+t.value;if(k==='aC'&&+t.value>=0)f.c.uC=f.c.eC=-1;if((k==='uC'||k==='eC')&&+t.value>=0)f.c.aC=-1;f.pos=undefined;analizza(f);render();return}
