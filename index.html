@@ -150,7 +150,7 @@ const tot=()=>conti().reduce((s,c)=>s+c.v,0);
 const sezOf=x=>x.s||(D.conti.find(c=>c.n===x.n)||{}).s||'altro';
 function hist(filter){const m={};D.storico.filter(x=>!filter||filter(x)).forEach(x=>m[x.m]=(m[x.m]||0)+x.v);return Object.keys(m).sort().map(k=>({d:new Date(+k.slice(0,4),+k.slice(5,7),0),v:m[k],m:k}))}
 const trVal=()=>D.pos.reduce((s,p)=>s+p.v,0),trInv=()=>D.pos.reduce((s,p)=>s+(p.inv||0),0);
-const spesaCat=c=>c==='Carta Amex'||D.categorie.some(k=>k.n===c),uscite=x=>x.c!=='Trasferimento'&&(x.v<0||spesaCat(x.c)),entr=x=>x.v>0&&x.c!=='Trasferimento'&&!spesaCat(x.c),yr=x=>+x.d.slice(0,4),mo=x=>+x.d.slice(5,7)-1;
+const spesaCat=c=>c==='Carta Amex'||D.categorie.some(k=>k.n===c),uscite=x=>x.c!=='Trasferimento'&&x.c!=='Prelievo contanti'&&(x.v<0||spesaCat(x.c)),entr=x=>x.v>0&&x.c!=='Trasferimento'&&x.c!=='Prelievo contanti'&&!spesaCat(x.c),yr=x=>+x.d.slice(0,4),mo=x=>+x.d.slice(5,7)-1;
 const inP=(a,m)=>x=>yr(x)===a&&(m<0||mo(x)===m);
 const perName=(a,m)=>m<0?'anno '+a:MESI[m]+' '+a;
 function cmpP(){if(!cmp)return null;if(cmp==='y')return[anno-1,mese];if(mese<0)return[anno-1,-1];return mese?[anno,mese-1]:[anno-1,11]}
@@ -219,7 +219,7 @@ ${proiezHtml()}${pilHtml()}${editor(['casa','altro'],'Casa e altro')}`},
   draw(){const items=[];conti().forEach(c=>{if(c.n==='Trade Republic'&&D.sezioni.investimenti!==false&&D.pos.length){D.pos.filter(p=>!/private/i.test(p.n)).forEach(p=>items.push({n:p.n,v:p.v,s:'investimenti'}))}else items.push({n:c.n,v:c.v,s:c.s})});
    treemap($('tm'),items,x=>COL[x.s]||COL.altro);proiezDraw();chart($('ch'),[{pts:ranged(serie(campo)),c:campo==='spese'?'var(--cor)':campo==='entrate'?'#2e9e6b':'#e0a800'}],{empty:'Nessun dato per questo campo.'})}},
 conti:{t:'LIQUIDITÀ',sez:['liquidita'],v(){return D.conti.filter(c=>this.sez.includes(c.s)).reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Aggiorna i saldi a fine mese: bastano pochi secondi.</span>',
-  html(){return fondoHtml()+editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
+  html(){return contHtml()+fondoHtml()+editor(this.sez,'Saldi')+`<h2>Andamento</h2><p class="note">Saldo di fine mese per conto.</p><div class="fig"><svg id="ch"></svg></div><div class="legend" id="lg"></div>`},
   draw(){lines(this.sez)}},
 investimenti:{t:'INVESTIMENTI',v:()=>D.conti.filter(c=>c.s==='investimenti').reduce((s,c)=>s+c.v,0),
   chg(){if(!D.pos.length)return'';const d=trVal()-trInv();return `<span class="${cls(d)}">${esc(sgn(d))} (${esc(pct(d/trInv()*100))}) su ${esc(eur(trInv()))} investiti</span>`},
@@ -315,11 +315,11 @@ const SERVIZI=[{n:'Banco BPM',conto:'BPM',s:'liquidita',a:'banca'},{n:'Fineco',c
 function comeHtml(){const L=D.conti.filter(c=>on(c.s));if(!L.length)return'';const tipo=n=>{const x=SERVIZI.find(y=>y.conto===n);if(!x&&(D.banche||[]).includes(n))return'banca';return x?x.a:/^(Liquidità TR|Private Equity TR)$/.test(n)?'pc':'mano'};
   const testo={banca:'Collega la banca qui sotto in «Banca»: poi ogni mattina leggo saldo e movimenti.',pc:'Si aggiorna da solo ogni 5 minuti se è installato sul PC; altrimenti scrivi il saldo a mano.',casa:'La quota pagata della casa si calcola da sola dal mutuo: dimmelo in chat e la preparo.',mano:'Scrivi il saldo a fine mese nella sua pagina (bastano pochi secondi).'};
   return `<div class="card" style="margin-top:26px"><h2>Come si aggiornano i tuoi conti</h2><table>${L.map(c=>`<tr><td><b>${esc(c.n)}</b></td><td class="note">${esc(c.s==='prestiti'?'Si calcola da solo dal piano del prestito (pagina Prestiti).':testo[tipo(c.n)])}</td></tr>`).join('')}</table></div>`}
-const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate','Trasferimento','Carta Amex'];
+const catOpts=()=>['Da classificare',...D.categorie.map(c=>c.n),'Stipendio','Altre entrate','Trasferimento','Prelievo contanti','Contanti non segnati','Carta Amex'];
 const selCat=c=>`<select data-cat aria-label="Categoria">${[...new Set([c,...catOpts()])].map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
 const catRow=(n,b)=>`<tr><td><input data-cn value="${esc(n)}" aria-label="Categoria"></td><td class="r"><input class="num" data-cb inputmode="decimal" value="${esc(b)}" aria-label="Tetto annuale"></td><td class="r"><button class="x" data-delcat aria-label="Elimina">✕</button></td></tr>`;
 const AUTO=['Trade Republic','Liquidità TR','Private Equity TR'];
-function editor(sez,title,small){const C=D.conti.filter(c=>sez.includes(c.s)&&!AUTO.includes(c.n));
+function editor(sez,title,small){const C=D.conti.filter(c=>sez.includes(c.s)&&!AUTO.includes(c.n)&&!(D.contanti&&c.n==='Contanti'));
   return `<div class="card" style="margin-top:26px"><h2>${esc(title)}</h2><p class="note">Scrivi il saldo di oggi e premi Salva. I conti di Trade Republic si aggiornano da soli.</p>
   <table><tr><th>Conto</th><th class="hide-s">Aggiornato</th><th class="r">Saldo</th><th></th></tr>${C.map(c=>`<tr><td>${esc(c.n)} <span class="foot">${esc(SEZ[c.s]||'')}</span></td><td class="hide-s foot">${esc(c.d?c.d.slice(8,10)+'/'+c.d.slice(5,7)+'/'+c.d.slice(0,4):'')}</td><td class="r"><input class="num" data-saldo="${esc(c.n)}" inputmode="decimal" value="${esc(c.v.toFixed(2).replace('.',','))}"></td><td class="r"><button class="x" data-delconto="${esc(c.n)}" aria-label="Elimina conto">✕</button></td></tr>`).join('')}</table>
   <div class="row" style="margin-top:14px"><button class="btn" data-savesaldi>Salva saldi</button><input id="nc" placeholder="Nuovo conto"><select id="ns">${sez.map(s=>`<option value="${s}">${esc(SEZ[s])}</option>`).join('')}</select><button class="btn ghost" data-addconto>Aggiungi conto</button></div></div>`}
@@ -515,6 +515,24 @@ async function leggiPdfPrestito(file){toast('Leggo il PDF…');try{await loadPdf
 const b64File=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=ko;r.readAsDataURL(f)});
 async function allega(id,file){if(file.size>8*1024*1024){toast('Il file deve essere sotto gli 8 MB');return}toast('Carico il documento…');setD(await call('allegaDoc',id,file.name,file.type||'application/octet-stream',await b64File(file)));toast('Documento allegato')}
 
+/* ---------- contanti ---------- */
+function contantiCalc_(mov, s) {
+  if (!s || !s.d) return null;
+  const cash = m => m.v < 0 && !['Trasferimento', 'Prelievo contanti', 'Investimenti'].includes(m.c) && !/banca:|fineco:|abbinata|^contanti/.test(String(m.f || ''));
+  let p = 0, sp = 0, p0 = 0, sp0 = 0;
+  mov.forEach(m => { if (!m.d || m.d < s.d) return; const a = Math.abs(Number(m.v) || 0);
+    if (m.c === 'Prelievo contanti') { if (m.d === s.d) p0 += a; else p += a; } else if (cash(m)) { if (m.d === s.d) sp0 += a; else sp += a; } });
+  p += Math.max(0, p0 - (Number(s.p0) || 0)); sp += Math.max(0, sp0 - (Number(s.s0) || 0));
+  return { v: Math.round((Number(s.v) + p - sp) * 100) / 100, prel: p, spese: sp, dal: s.d, base: Number(s.v), p0, sp0 };
+}
+
+function contHtml(){if(D.sezioni.conti===false)return'';const dt=x=>x.slice(8)+'/'+x.slice(5,7);
+  if(!D.contanti)return`<div class="card" style="margin-top:26px"><h2>Contanti</h2><p class="note">I prelievi al bancomat non sono spese: finiscono nel portafoglio. Le spese che segni tu e che la banca non vede sono quelle pagate in contanti, e lo svuotano. Per partire dimmi quanti contanti hai adesso.</p>
+   <form id="cform" class="row"><input id="cval" inputmode="decimal" placeholder="es. 50" style="max-width:160px" required><button class="btn">Parti da qui</button></form></div>`;
+  const r=contantiCalc_(D.mov,D.contanti),fm=(()=>{const d=new Date().getDate();return d>=25||d<=3})();
+  return`<div class="card" style="margin-top:26px${fm?';outline:2px solid var(--yel)':''}"><h2>Contanti</h2><div class="kpis"><div><span>Secondo me hai in tasca</span><b>${esc(eur(r.v,2))}</b><span>${r.v<0?'meno di zero: forse una spesa era con carta':'calcolato dal '+esc(dt(r.dal))}</span></div><div><span>Prelevati</span><b>${esc(eur(r.prel,2))}</b><span>dal ${esc(dt(r.dal))}</span></div><div><span>Spesi in contanti</span><b>${esc(eur(r.spese,2))}</b><span>segnati da te</span></div></div>
+   <p class="note">${fm?'<b>È fine mese:</b> conta i contanti che hai e scrivili qui. ':''}Se ne hai meno di quanto calcolo, la differenza diventa la spesa «Contanti non segnati».</p>
+   <form id="cform" class="row"><input id="cval" inputmode="decimal" placeholder="quanti ne hai davvero" style="max-width:200px" required><button class="btn">Conferma</button></form></div>`}
 /* ---------- render ---------- */
 const ICO={"eye": "<path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "off": "<path d=\"M3 3l18 18\"/><path d=\"M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6\"/><path d=\"M9.9 9.9a3 3 0 0 0 4.2 4.2\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>", "moon": "<path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"/>"};
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
@@ -563,6 +581,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='campo'){campo=t.value;render();return}
   if(t.id==='file'&&t.files[0]){readFile(t.files[0]);return}
+  if('s' in t.dataset&&t.type==='checkbox'){const sez={...D.sezioni};document.querySelectorAll('[data-s]').forEach(c=>sez[c.dataset.s]=c.checked);setD(await call('salvaImpostazioni',{sezioni:sez}));toast(t.checked?'Sezione attivata':'Sezione nascosta');return}
   if(t.id==='ppdf'&&t.files[0]){PPDF=t.files[0];$('ppdfn').textContent=PPDF.name;leggiPdfPrestito(PPDF);return}
   if(t.dataset.pdoc&&t.files[0]){allega(t.dataset.pdoc,t.files[0]).catch(()=>{});return}
   if(t.id==='stfile'&&t.files.length){leggiStorico([...t.files]);return}
@@ -571,7 +590,9 @@ document.addEventListener('change',async e=>{const t=e.target;
   if('spos' in t.dataset){const f=ST.fogli[+t.dataset.spos];f.pos=t.checked;analizza(f);render();return}
   if('col' in t.dataset){imp[t.dataset.col]=+t.value;preview();return}
   if('cat' in t.dataset){const tr=t.closest('tr');setD(await call('cambiaCategoria',+tr.dataset.i,t.value,tr.dataset.key));toast('Categoria salvata');return}});
-document.addEventListener('submit',async e=>{if(e.target.id!=='add')return;e.preventDefault();const f=new FormData(e.target),v=Math.abs(pnum(f.get('v')));if(!isFinite(v)||!v){toast('Importo non valido');return}
+document.addEventListener('submit',async e=>{if(e.target.id==='cform'){e.preventDefault();const v=pnum($('cval').value);if(!isFinite(v)||v<0){toast('Importo non valido');return}const b=e.target.querySelector('button');b.disabled=true;
+  try{const prima=D.contanti?contantiCalc_(D.mov,D.contanti).v:null;setD(await call('confermaContanti',v));toast(prima!=null&&prima-v>=0.5?`Segnati ${eur(prima-v,2)} di contanti non segnati`:'Contanti aggiornati')}catch(err){b.disabled=false}return}
+  if(e.target.id!=='add')return;e.preventDefault();const f=new FormData(e.target),v=Math.abs(pnum(f.get('v')));if(!isFinite(v)||!v){toast('Importo non valido');return}
   const r=await call('aggiungiMovimenti',[{d:f.get('d'),v:v*+f.get('k'),c:f.get('c'),t:f.get('t')||f.get('c'),f:'manuale'}]);toast(r.aggiunti?'Aggiunto':'Era già presente');setD(r.data)});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>D&&V[view].draw(),120)});
 /* ---------- accesso ---------- */
