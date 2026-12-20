@@ -435,16 +435,16 @@ const normC=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 function catVicina(s){/* abbina la categoria del file a una del sito solo se è praticamente la stessa (maiuscole, accenti, plurale) */
   const k=normC(s),rad=x=>x.replace(/[aeio]$/,'');if(!k)return'';const L=D.categorie.map(c=>c.n);
   return L.find(n=>normC(n)===k)||L.find(n=>{const m=normC(n);return m.length>=4&&k.length>=4&&(rad(m)===rad(k)||(m.startsWith(k)||k.startsWith(m))&&Math.abs(m.length-k.length)<=3)})||''}
-const catMap=s=>{const k=normC(s);if(ST.map&&ST.map[k]!==undefined)return ST.map[k];return catVicina(s)||catDi(s)};
+const catMap=s=>{const k=normC(s);if(ST.map&&ST.map[k]!==undefined)return ST.map[k];return catVicina(s)||catDi((ST.canon&&ST.canon[k])||s)};
 function catFile(){const C={};ST.fogli.forEach(f=>{if(f.escluso)return;f.mov.forEach(m=>{if(!m.cf||m.v>=0||/^stipend/i.test(m.cf))return;const k=normC(m.cf);if(!k)return;(C[k]=C[k]||{n:m.cf.trim(),v:0,q:0}).v-=m.v;C[k].q++})});
   return Object.entries(C).map(([k,x])=>({k,...x})).sort((a,b)=>b.v-a.v)}
 function catCard(){const F=catFile();if(!F.length)return'';if(ST.solo===undefined)ST.solo=!D.mov.some(x=>x.v<0&&D.categorie.some(c=>c.n===x.c));
-  const opz=x=>{const cur=catMap(x.n),nuova=catDi(x.n);const L=[...new Set([nuova,...D.categorie.map(c=>c.n),'Da classificare','Prelievo contanti','Trasferimento'])];
+  const opz=x=>{const cur=catMap(x.n),nuova=catDi(x.n);const L=[...new Set([nuova,...D.categorie.map(c=>c.n),...F.filter(y=>y.k!==x.k).map(y=>catDi(y.n)),'Da classificare','Prelievo contanti','Trasferimento'])];
     return`<select data-smap="${esc(x.k)}" aria-label="Categoria nel sito per ${esc(x.n)}">${L.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}${n===nuova&&!D.categorie.some(c=>c.n===n)?' (nuova)':''}</option>`).join('')}</select>`};
   return`<div class="card" style="margin-top:26px"><h2>Le sue categorie</h2><p class="note">Ho trovato queste categorie nei file. A destra c’è dove finiscono nel sito: tengo i suoi nomi, e se una c’è già con lo stesso nome la uso. Puoi cambiarle.</p>
   <table>${F.map(x=>`<tr><td><b>${esc(x.n)}</b> <span class="foot">${x.q} spese · ${esc(eur(x.v))}</span></td><td class="r">${opz(x)}</td></tr>`).join('')}</table>
   <label class="row foot" style="margin-top:10px"><input type="checkbox" data-ssolo ${ST.solo?'checked':''} style="min-height:auto;width:18px;height:18px">Usa solo queste categorie (tolgo quelle di partenza che non usa nessuna spesa)</label></div>`}
-function riepilogo(){const tutti=[],viste=new Map(),esist=new Set(D.mov.map(x=>x.d+'|'+x.v.toFixed(2)));let dupFile=0,dupStesso=0,gia=0;const cnt={};const nuove=new Set();
+function riepilogo(){ST.canon={};catFile().forEach(x=>ST.canon[x.k]=x.n);const tutti=[],viste=new Map(),esist=new Set(D.mov.map(x=>x.d+'|'+x.v.toFixed(2)));let dupFile=0,dupStesso=0,gia=0;const cnt={};const nuove=new Set();
   ST.fogli.forEach((f,fi)=>{if(f.escluso)return;f.mov.forEach(m=>{const k=m.d+'|'+m.v.toFixed(2)+'|'+m.t.toLowerCase();
     if(viste.has(k)&&viste.get(k)!==fi){dupFile++;return}const nn=(cnt[k]||0)+1;cnt[k]=nn;if(nn>1)dupStesso++;viste.set(k,fi);const tt=nn>1?m.t+' ·'+nn:m.t;
     if(esist.has(m.d+'|'+m.v.toFixed(2)))gia++;const c=m.cf?catMap(m.cf):'';if(c&&!D.categorie.some(x=>x.n===c)&&!['Stipendio','Altre entrate','Da classificare'].includes(c)&&m.v<0)nuove.add(c);
