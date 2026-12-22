@@ -226,7 +226,7 @@ investimenti:{t:'INVESTIMENTI',v:()=>D.conti.filter(c=>c.s==='investimenti').red
   html(){const P=D.pos.slice().sort((a,b)=>b.v-a.v);return (P.length?`<div class="grid" style="margin-top:26px"><div><div class="card"><h2>Composizione</h2>${donut(invItems())}</div><div class="card"><h2>Azionario e obbligazionario</h2>${classi(invItems())}</div></div><div class="card"><h2>Posizioni Trade Republic</h2><p class="note">Quote lette da Trade Republic; il valore si aggiorna ogni giorno con i prezzi di borsa.</p>
    <table><tr><th>Titolo</th><th class="r hide-s">Quote</th><th class="r">Valore</th><th class="r">Rend.</th></tr>${P.map(p=>{const r=p.inv?(p.v/p.inv-1)*100:NaN;return `<tr><td>${esc(p.n)}</td><td class="r hide-s">${esc((+p.q).toLocaleString('it-IT',{maximumFractionDigits:4}))}</td><td class="r">${esc(eur(p.v,2))}</td><td class="r ${cls(r)}">${esc(pct(r))}</td></tr>`}).join('')}
    <tr class="t"><td>Totale</td><td class="hide-s"></td><td class="r">${esc(eur(trVal(),2))}</td><td class="r ${cls(trVal()-trInv())}">${esc(pct((trVal()/trInv()-1)*100))}</td></tr></table></div></div>
-   <div class="head"><div><h2>Valore giorno per giorno</h2><p class="note" style="margin:0">Tratteggiata: quanto hai investito.</p></div></div><div class="fig"><svg id="ch"></svg></div>`:'')+proiezHtml()+rendHtml()+alHtml()+smHtml()+editor(['investimenti'],'Altri investimenti',true)},
+   <div class="head"><div><h2>Valore giorno per giorno</h2><p class="note" style="margin:0">Tratteggiata: quanto hai investito.</p></div></div><div class="fig"><svg id="ch"></svg></div>`:'')+proiezHtml()+rendHtml()+(copiaMia()?alHtml()+smHtml():'')+editor(['investimenti'],'Altri investimenti',true)},
   draw(){alBind();proiezDraw();if(!D.pos.length)return;
    const P=D.trStorico.filter(r=>isFinite(r.v)).map(r=>({d:new Date(r.d+'T12:00'),v:r.v,tick:r.d.slice(8)+'/'+r.d.slice(5,7)}));chart($('ch'),[{pts:P,c:'var(--blk)'},{pts:D.trStorico.map(r=>({d:new Date(r.d+'T12:00'),v:r.inv})),c:'var(--sub)',dash:1,w:1.5}],{empty:'Il grafico si riempie da solo: un punto al giorno.'})}},
 previdenza:{t:'PREVIDENZA',sez:['previdenza'],v(){return D.conti.filter(c=>c.s==='previdenza').reduce((s,c)=>s+c.v,0)},chg:()=>'<span>Fondi pensione e TFR: aggiornali quando ricevi l’estratto.</span>',
@@ -718,6 +718,8 @@ function alCalc(){const P=D.pos.filter(p=>p.isin!=='CASH'&&p.v>0),cur={az:0,ob:0
   ['az','ob'].forEach(k=>{if(!gs[k]){const L=rows.filter(r=>r.k===k),sv=L.reduce((s,r)=>s+(P.find(p=>p.isin===r.isin)||{v:0}).v,0)||1;L.forEach(r=>{const w=(P.find(p=>p.isin===r.isin)||{v:0}).v/sv;r.w=w;r.nuovo=pac*tg[k]*w;r.rec=rec[k]*w})}});
   vis.sort((x,y)=>x.k.localeCompare(y.k)||y.e-x.e||x.n.localeCompare(y.n));
   return{cur,base,rec,mesi,rows:vis,gs,tg,nasc:rows.length-vis.length}}
+/* PAC 70/30 e calcolatore di divisione: solo nella copia di Leo (le altre copie aprono il sito con ?s=…, salvato in pat_api). */
+function copiaMia(){try{return !localStorage.getItem('pat_api')}catch(e){return true}}
 function alHtml(){if(!D.pos.length)return'';alInit();const r=alCalc(),pc=k=>r.base?r.cur[k]/r.base*100:0,eu=v=>eur(Math.round(v)),pp=v=>v.toLocaleString('it-IT',{maximumFractionDigits:1})+'%',ora=r.gs.az+r.gs.ob;
   const grp=k=>k==='az'?'Azioni':'Obbligazioni e oro';
   return `<div class="card pj al" style="margin-top:26px"><h2>Il tuo PAC e il ${AL.az}/${100-AL.az}</h2><p class="note">Azioni contro obbligazioni + oro, solo Trade Republic. Scrivi il nuovo importo del PAC: ti dico come dividerlo. Non si vende niente: per riequilibrare si usano solo i soldi nuovi.</p>
