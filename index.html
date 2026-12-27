@@ -90,6 +90,9 @@ nav .esci{color:var(--sub)}
 .pj input{width:110px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);font:15px Inter,sans-serif}
 table.rt td,table.rt th{padding:6px 8px}
 .lnk{background:none;border:0;color:var(--sub);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;padding:0}
+/* temporaneo: conto alla rovescia Trex, si puo' togliere dal 1/1/2027 */
+.trex{border:0;border-radius:24px;padding:30px 26px 26px;width:min(340px,calc(100vw - 32px));text-align:center;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}.trex::backdrop{background:#0008}
+.trex .em{font-size:58px;line-height:1.1}.trex .gg{font:300 76px/1 Inter,sans-serif;letter-spacing:-.035em;margin:14px 0 4px}.trex .gg small{font-size:.36em;letter-spacing:0;color:var(--sub)}.trex p{font-size:20px;font-weight:500;margin:0 0 20px}.trex .btn{width:100%}
 </style>
 </head>
 <body>
@@ -606,6 +609,12 @@ function contHtml(){if(D.sezioni.spese===false)return'';const dt=x=>x.slice(8)+'
   return`<div class="card" style="margin-top:26px${fm?';outline:2px solid var(--yel)':''}"><h2>Contanti</h2><div class="kpis"><div><span>Secondo me hai in tasca</span><b>${esc(eur(r.v,2))}</b><span>${r.v<0?'meno di zero: forse una spesa era con carta':'calcolato dal '+esc(dt(r.dal))}</span></div><div><span>Prelevati</span><b>${esc(eur(r.prel,2))}</b><span>dal ${esc(dt(r.dal))}</span></div><div><span>Spesi in contanti</span><b>${esc(eur(r.spese,2))}</b><span>segnati da te</span></div></div>
    <p class="note">${fm?'<b>È fine mese:</b> conta i contanti che hai e scrivili qui. ':''}Se ne hai meno di quanto calcolo, la differenza diventa la spesa «Contanti non segnati».</p>
    <form id="cform" class="row"><input id="cval" inputmode="decimal" placeholder="quanti ne hai davvero" style="max-width:200px" required><button class="btn">Conferma</button></form></div>`}
+/* Temporaneo, solo nelle copie di famiglia (Fra): giorni che mancano al 31/12/2026, una volta al giorno. Dal 1/1/2027 non compare piu' e si puo' togliere. */
+function trex(){if(copiaMia()||!TOK||view==='benvenuto'||document.querySelector('.trex,.login.on'))return;
+  const o=new Date(),g=Math.round((Date.UTC(2026,11,31)-Date.UTC(o.getFullYear(),o.getMonth(),o.getDate()))/864e5),k=String(g);if(g<0||ls('trex')===k)return;
+  const d=document.createElement('dialog');d.className='trex';d.setAttribute('aria-label','Conto alla rovescia Trex');
+  d.innerHTML=`<div class="em" aria-hidden="true">💰🦖</div>`+(g?`<div class="gg">−${g} <small>${g===1?'giorno':'giorni'}</small></div><p>e si diventa Trex!</p>`:`<div class="gg">Oggi</div><p>si diventa Trex!</p>`)+`<button class="btn">${g?'Non vedo l’ora':'Evviva!'}</button>`;
+  d.querySelector('button').onclick=()=>{ls('trex',k);d.close()};d.onclose=()=>{ls('trex',k);d.remove()};document.body.appendChild(d);d.showModal()}
 /* ---------- render ---------- */
 const ICO={"eye": "<path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "off": "<path d=\"M3 3l18 18\"/><path d=\"M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6\"/><path d=\"M9.9 9.9a3 3 0 0 0 4.2 4.2\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>", "moon": "<path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"/>"};
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
@@ -619,7 +628,7 @@ function render(){tools();const S=D.sezioni,items=[['patrimonio','Patrimonio'],[
   const stima=String(D.trStima||'').startsWith('STIMA');
   let st='';if(String(D.trStato).startsWith('ERRORE')&&!stima)st+=`<div class="warn">L’ultima lettura di Trade Republic non è riuscita (${esc(String(D.trStato).replace(/^ERRORE\s*/,''))}). Se dice SERVE_LOGIN, fai doppio clic su “Accedi Trade Republic” sul desktop del PC e conferma nell’app.</div>`;
   if(/^(ERRORE|SCADUTO)/.test(D.banca||''))st+=`<div class="warn">Banca: ${esc(D.banca)}</div>`;
-  $('status').innerHTML=st;$('view').innerHTML=W.html();requestAnimationFrame(()=>W.draw())}
+  $('status').innerHTML=st;$('view').innerHTML=W.html();requestAnimationFrame(()=>W.draw());trex()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if('esci' in b.dataset){esci();return}
